@@ -71,7 +71,7 @@ footer{border-top:1px solid var(--line);margin-top:36px;padding-block:18px 24px;
 <button id="code2" style="margin-top:12px">Copier le code</button>
 </div>
 <div id="vedette"></div>
-<section id="pronos"><h2>Pronostics</h2><div id="list"></div></section>
+<section id="pronos"><h2>Pronostics</h2><div id="list"></div><h2>Demain</h2><div id="demain"></div></section>
 <section id="resultats"><h2>Résultats</h2><div id="results"></div></section>
 <section id="methode"><h2>Notre méthode</h2>
 <p class="lead">Pour chaque match, on regarde la forme récente, les absences et les confrontations passées, puis on retient un seul signal. Un signal reste un avis, jamais une garantie.</p></section>
@@ -107,6 +107,8 @@ async function charger(){
   const auj=jour(Date.now());
   const du=matches.filter(m=>jour(m.utcDate)===auj);
   const passes=matches.filter(m=>m.status==="FINISHED"&&prono(m)).reverse();
+  const dm=matches.filter(m=>jour(m.utcDate)===jour(Date.now()+86400000));
+  $("demain").innerHTML=dm.map(carte).join("")||'<p class="lead">Aucun match disponible demain.</p>';
   const v=du.find(prono);
   $("vedette").innerHTML=v?"<h2>Match du jour</h2>"+carte(v):"";
   $("list").innerHTML=du.map(carte).join("")||'<p class="lead">Aucun match disponible aujourd’hui.</p>';
