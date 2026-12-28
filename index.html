@@ -71,6 +71,9 @@ details summary.card{margin-bottom:10px}
 .an th,.an td{padding:7px 3px;border-bottom:1px solid var(--line);text-align:center;overflow-wrap:anywhere}.an td:first-child{text-align:left;color:var(--muted)}
 .an p{font-size:.9rem;margin:0}.an .mini{font-size:.75rem;color:var(--muted);margin-top:10px}
 </style>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#13213a">
+<link rel="apple-touch-icon" href="/icon-192.png">
 </head>
 <body>
 <div id="intro" style="position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px">
@@ -102,7 +105,7 @@ details summary.card{margin-bottom:10px}
 <section id="semaine"><h2>7 derniers jours</h2><div id="week"></div></section>
 <section id="methode"><h2>Notre méthode</h2>
 <p class="lead">Le « Signal auto » est calculé à partir des buts marqués et encaissés au classement. Il ne tient pas compte des blessures. Un signal reste un avis, jamais une garantie.</p></section>
-<footer>Réservé aux plus de 18 ans. Si vous pariez, ne misez que ce que vous pouvez perdre et faites une pause si le jeu devient un problème. Données football : football-data.org. Heures du Cameroun.</footer>
+<footer>Réservé aux plus de 18 ans seulement.</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -193,6 +196,21 @@ const secours=()=>{const t=document.createElement("textarea");t.value="1AKR";t.r
 const copier=async()=>{if(secours())return true;try{await navigator.clipboard.writeText("1AKR");return true}catch(e){return false}};
 for(const id of ["code","code2"]){const b=document.getElementById(id),avant=b.textContent;
 b.onclick=async()=>{const ok=await copier();b.textContent=ok?"✓ Code copié":"Code : 1AKR";setTimeout(()=>b.textContent=avant,1800)}}
+})();
+</script>
+<div id="install" hidden style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;max-width:500px;margin:auto;background:var(--card);border:1px solid var(--teal);border-radius:14px;padding:14px">
+<p id="itexte" style="margin:0 0 10px;font-weight:700">Installer AKRPRONOS sur votre écran d’accueil ?</p>
+<button id="ioui" style="background:var(--teal);color:var(--ink);border:0">Installer</button> <button id="inon">Plus tard</button></div>
+<script>
+(()=>{
+const box=document.getElementById("install"),oui=document.getElementById("ioui");
+if(matchMedia("(display-mode: standalone)").matches||navigator.standalone)return;
+let invite=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e;box.hidden=false});
+addEventListener("appinstalled",()=>box.hidden=true);
+oui.onclick=async()=>{if(!invite)return;box.hidden=true;await invite.prompt();invite=null};
+document.getElementById("inon").onclick=()=>box.hidden=true;
+if(/iphone|ipad|ipod/i.test(navigator.userAgent)){document.getElementById("itexte").textContent="Pour installer : touchez Partager, puis « Sur l’écran d’accueil ».";oui.hidden=true;box.hidden=false}
 })();
 </script>
 </body>
