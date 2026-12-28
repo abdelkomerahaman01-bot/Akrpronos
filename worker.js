@@ -265,12 +265,36 @@ async function autres(env) {
   }
 }
 
+// ---------- Direct : tous les championnats ----------
+const enCours = etat => ["LIVE", "1H", "HT", "2H", "ET", "BT", "P", "INT"].includes(etat);
+
+async function direct(env) {
+  try {
+    const data = await relais(
+      async () => {
+        // « ?direct=1 » : cache séparé de 10 minutes, pour ménager le quota
+        const jour = await sportApi(env, `/fixtures/date/${jourDouala(0)}?direct=1`, 600);
+        return jour.map(x => ({ ...footDeSportApi(x), minute: x.minute }));
+      },
+      async () => (await apiSports(env, "foot", 0)).map(x => ({ ...deApiSports(x, "foot"), minute: x.fixture.status.elapsed }))
+    );
+    const nom = m => `${m.pays} ${m.ligue}`.trim();
+    const matches = data.filter(m => enCours(m.etat) && !principaux.test(nom(m))).slice(0, 100);
+    const prochains = data.filter(m => m.etat === "NS" && new Date(m.debut) > Date.now())
+      .sort((a, b) => String(a.debut).localeCompare(String(b.debut))).slice(0, 10);
+    return Response.json({ matches, prochains });
+  } catch (e) {
+    return Response.json({ erreur: e.message }, { status: 502 });
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), chemin = url.pathname;
     if (chemin === "/api/sports") return sports(url, env);
     if (chemin === "/api/basket") return basket(env);
     if (chemin === "/api/autres") return autres(env);
+    if (chemin === "/api/direct") return direct(env);
     const handler = routes[chemin];
     if (!handler) return env.ASSETS.fetch(request);
 

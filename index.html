@@ -157,7 +157,7 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 <button id="code2" style="margin-top:12px">Copier le code</button>
 </div>
 <div id="vedette"></div>
-<section id="direct"><h2 style="color:var(--lime)">● En direct</h2><div id="live"><p class="lead">Chargement…</p></div></section>
+<section id="direct"><h2 style="color:var(--lime)">● En direct</h2><div id="live"><p class="lead">Chargement…</p></div><div id="plive"></div></section>
 <section id="pronos"><h2>Pronostics</h2><div class="onglets"><button type="button" data-sport="foot" aria-pressed="true">⚽ Football</button><button type="button" data-sport="basket" aria-pressed="false">🏀 Basket</button></div><div id="pbasket" hidden></div><p class="pfoot"><a class="part" style="background:#d4ff3f" href="#plus">⚽ Voir tous les autres championnats</a></p><div id="pautres" class="pfoot"></div><p class="lead pfoot" style="font-size:.85rem">« Signal auto » : estimation calculée à partir des buts au classement, sans tenir compte des blessures. Aucun gain garanti.</p><div id="list"></div></section>
 <section id="bientot"><h2>Demain</h2><div id="demain"></div></section>
 <section id="resultats"><h2>Résultats</h2><div id="bilan"></div><div id="results"></div></section>
@@ -520,6 +520,37 @@ async function charger(){
  occupe=false;
 }
 addEventListener("hashchange",charger);charger();
+})();
+</script>
+<style>main.autrelive #live>p{display:none}</style>
+<script>
+(()=>{
+const zone=document.getElementById("plive"),main=document.querySelector("main");
+const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const img=u=>/^https:\/\//.test(u||"")?`<img src="${t(u)}" alt="" width="48" height="48" loading="lazy" onerror="this.style.visibility='hidden'">`:"";
+function carte(m,direct){
+ const quand=direct?(m.etat==="HT"||m.minute==="HT"?"Mi-temps":m.minute?t(m.minute)+"’":"En cours"):new Date(m.debut).toLocaleTimeString("fr-FR",{timeZone:"Africa/Douala",hour:"2-digit",minute:"2-digit"});
+ return `<article class="card"><div class="top"><span>${t(m.ligue)}${m.pays?" · "+t(m.pays):""}</span><span>${quand}</span></div><div class="affiche"><div>${img(m.domLogo)}<span>${t(m.dom)}</span></div><b>${direct&&m.sd!=null&&m.se!=null?t(m.sd)+" - "+t(m.se):"–"}</b><div>${img(m.extLogo)}<span>${t(m.ext)}</span></div></div>${direct?"":`<p class="rebours" data-debut="${t(m.debut)}"></p>`}</article>`;
+}
+async function charger(){
+ if(location.hash!=="#direct")return;
+ try{
+  const r=await fetch("/api/direct"),d=await r.json();
+  if(!r.ok)throw 0;
+  const principal=document.querySelector("#live article");
+  main.classList.toggle("autrelive",d.matches.length>0);
+  let html="";
+  if(d.matches.length){
+   const g=new Map();
+   for(const m of d.matches){const k=m.ligue+(m.pays?" · "+m.pays:"");g.has(k)||g.set(k,[]);g.get(k).push(m)}
+   html=[...g].map(([k,l])=>`<h3 class="champ">${t(k)} <small>${l.length}</small></h3>${l.map(m=>carte(m,true)).join("")}`).join("")+'<p class="mini">Scores de ces championnats actualisés environ toutes les 10 minutes.</p>';
+  }else if(!principal&&d.prochains.length){
+   html="<h2>En attendant : prochains coups d’envoi</h2>"+d.prochains.map(m=>carte(m,false)).join("");
+  }
+  zone.innerHTML=html;
+ }catch(e){}
+}
+addEventListener("hashchange",charger);charger();setInterval(charger,60000);
 })();
 </script>
 </body>
