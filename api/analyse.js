@@ -37,7 +37,9 @@ function bilan(l, id, rangs, domicile, date) {
       lieu: `${compte("V")}V ${compte("N")}N ${compte("D")}D`,
       adv: Math.round(moy(recents, x => rangs.indexOf(x.adv) + 1)),
       repos: Math.floor((new Date(date) - new Date(l[l.length - 1].date)) / 86400000),
-      mt: +moy(l, x => x.mt).toFixed(1) },
+      mt: +moy(l, x => x.mt).toFixed(1),
+      plus25: recents.filter(x => x.bp + x.bc > 2).length, deux: recents.filter(x => x.bp > 0 && x.bc > 0).length,
+      cage: recents.filter(x => x.bc === 0).length, muet: recents.filter(x => x.bp === 0).length, n: recents.length },
     attaque: mixe(x => x.bp, bp), defense: mixe(x => x.bc, bc)
   };
 }
@@ -66,10 +68,17 @@ function analyser(m, finis, rangs) {
   }));
   const exacts = scores.sort((x, y) => y[1] - x[1]).slice(0, 3).map(([s, p]) => [s, pc(p)]);
   const buts = totaux.indexOf(Math.max(...totaux));
+  let btts = 0, moins35 = 0;
+  h.forEach((ph, i) => a.forEach((pa, j) => {
+    if (i && j) btts += (ph * pa) / t.total;
+    if (i + j < 4) moins35 += (ph * pa) / t.total;
+  }));
+  const plus = { c1x: pc(t["1"] + t.N), cx2: pc(t.N + t["2"]), c12: pc(t["1"] + t["2"]), btts: pc(btts), m35: pc(moins35),
+    cageD: pc(poisson(la)[0]), cageE: pc(poisson(lh)[0]) };
   const h2h = finis.filter(x => [x.homeTeam.id, x.awayTeam.id].includes(m.homeTeam.id) && [x.homeTeam.id, x.awayTeam.id].includes(m.awayTeam.id))
     .map(x => `${x.homeTeam.shortName} ${score(x).home} - ${score(x).away} ${x.awayTeam.shortName}`);
   return { signal, p: signal ? pc(t[signal]) : null, p1: pc(t["1"]), pn: pc(t.N), p2: pc(t["2"]), o15: pc(t["+1.5"]), o25: pc(t["+2.5"]),
-    xd: +lh.toFixed(1), xe: +la.toFixed(1), dom: d.stats, ext: e.stats, h2h, exacts, buts, pbuts: pc(totaux[buts]) };
+    xd: +lh.toFixed(1), xe: +la.toFixed(1), dom: d.stats, ext: e.stats, h2h, exacts, buts, pbuts: pc(totaux[buts]), plus };
 }
 
 module.exports = async (req, res) => {
