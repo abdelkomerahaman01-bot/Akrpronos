@@ -109,6 +109,7 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 .affiche span{font:700 1rem/1.15 var(--disp);text-transform:uppercase;overflow-wrap:anywhere;max-width:100%}
 .affiche>b{font:800 1.5rem var(--disp);white-space:nowrap}
 </style>
+<style>.rebours{margin:12px 0 0;text-align:center;font-weight:700;color:var(--lime);font-variant-numeric:tabular-nums}.rebours:empty{display:none}</style>
 </head>
 <body>
 <div id="top"></div><div id="charge"></div>
@@ -222,7 +223,7 @@ function carte(m){
  const mid=(fini||live)&&s.home!=null?`${s.home} - ${s.away}`:"–";
  let res="";
  if(p&&fini&&gagne(p.signal,s.home,s.away)!==undefined){const g=gagne(p.signal,s.home,s.away);res=` <span class="${g?"ok":"ko"}">${g?"Gagné":"Perdu"}</span>`}
- return `<article class="card"><div class="top"><span>${esc(m.competition.name)}</span><span>${etat}</span></div><div class="affiche"><div>${logo(m.homeTeam)}<span>${esc(nom(m.homeTeam))}</span></div><b>${mid}</b><div>${logo(m.awayTeam)}<span>${esc(nom(m.awayTeam))}</span></div></div><div class="favs">${etoile(m.homeTeam)}${etoile(m.awayTeam)}</div><div class="pick"><span>${!p&&a?.signal?"Signal auto":"Signal"}</span><span><b>${p?esc(LABEL[p.signal]||p.signal):a?.signal?`${esc(LABEL[a.signal])} · ${Number(a.p)} %`:"—"}</b>${res}</span></div>${a&&a.p1!==undefined?analyse(m,a):""}</article>`;
+ return `<article class="card"><div class="top"><span>${esc(m.competition.name)}</span><span>${etat}</span></div><div class="affiche"><div>${logo(m.homeTeam)}<span>${esc(nom(m.homeTeam))}</span></div><b>${mid}</b><div>${logo(m.awayTeam)}<span>${esc(nom(m.awayTeam))}</span></div></div>${["TIMED","SCHEDULED"].includes(m.status)?`<p class="rebours" data-debut="${esc(m.utcDate)}"></p>`:""}<div class="favs">${etoile(m.homeTeam)}${etoile(m.awayTeam)}</div><div class="pick"><span>${!p&&a?.signal?"Signal auto":"Signal"}</span><span><b>${p?esc(LABEL[p.signal]||p.signal):a?.signal?`${esc(LABEL[a.signal])} · ${Number(a.p)} %`:"—"}</b>${res}</span></div>${a&&a.p1!==undefined?analyse(m,a):""}</article>`;
 }
 async function charger(){
  try{
@@ -344,6 +345,20 @@ document.getElementById("pub").onclick=()=>{const l=document.getElementById("pub
 const url=encodeURIComponent(location.origin+"/"),texte=encodeURIComponent("Découvrez AKRPRONOS : matchs, scores et analyses football (18+).");
 document.getElementById("wa").href="https://wa.me/?text="+texte+"%20"+url;
 document.getElementById("tg").href="https://t.me/share/url?url="+url+"&text="+texte;
+})();
+</script>
+<script>
+(()=>{
+const deux=n=>String(n).padStart(2,"0");
+const tick=()=>document.querySelectorAll(".rebours").forEach(p=>{
+ const t=Math.floor((new Date(p.dataset.debut)-Date.now())/1000);
+ let texte="Coup d’envoi imminent";
+ if(t>0){const j=Math.floor(t/86400);texte="⏱ Début dans "+(j?j+" j ":"")+deux(Math.floor(t%86400/3600))+" h "+deux(Math.floor(t%3600/60))+" min "+deux(t%60)+" s"}
+ if(p.textContent!==texte)p.textContent=texte;
+});
+setInterval(tick,1000);
+new MutationObserver(tick).observe(document.querySelector("main"),{childList:true,subtree:true});
+tick();
 })();
 </script>
 </body>
