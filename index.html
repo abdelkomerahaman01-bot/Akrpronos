@@ -62,6 +62,15 @@ main section .lead{margin:0 0 10px}
 #menu a[href="#direct"]{color:#ff5c6c}#menu a[href="#pronos"]{color:#d4ff3f}#menu a[href="#resultats"]{color:#ffbe3d}#menu a[href="#semaine"]{color:#4db5ff}#menu a[href="#methode"]{color:#ff8ad0}
 details summary.card{margin-bottom:10px}
 </style>
+<style>
+.an{margin-top:12px}.an summary{cursor:pointer;font-weight:700;text-align:center;border:1px solid var(--line);border-radius:8px;padding:10px}
+.an h3{font:700 .72rem var(--body);letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px}
+.pb{display:grid;grid-template-columns:minmax(0,8.8em) 1fr 3.2em;gap:8px;align-items:center;font-size:.82rem;margin-bottom:6px}
+.pb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pb i{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.pb u{display:block;height:100%;background:var(--c,#19d3ae)}.pb b{text-align:right}
+.an table{width:100%;border-collapse:collapse;font-size:.8rem;table-layout:fixed;font-variant-numeric:tabular-nums}
+.an th,.an td{padding:7px 3px;border-bottom:1px solid var(--line);text-align:center;overflow-wrap:anywhere}.an td:first-child{text-align:left;color:var(--muted)}
+.an p{font-size:.9rem;margin:0}.an .mini{font-size:.75rem;color:var(--muted);margin-top:10px}
+</style>
 </head>
 <body>
 <div id="intro" style="position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px">
@@ -106,6 +115,22 @@ const gagne=(p,h,a)=>({"1":h>a,"N":h===a,"2":a>h,"+1.5":h+a>1,"+2.5":h+a>2})[p];
 const score=m=>m.score.regularTime||m.score.fullTime;
 const nom=t=>t.shortName||t.name||"À confirmer";
 let pronos=[],auto={};
+const ouvertes=new Set();
+document.addEventListener("toggle",e=>{const k=e.target.dataset?.k;if(k)e.target.open?ouvertes.add(k):ouvertes.delete(k)},true);
+function analyse(m,a){
+ const n=v=>Number(v)||0,d=esc(nom(m.homeTeam)),e=esc(nom(m.awayTeam));
+ const barre=(t,v)=>`<div class="pb"><span>${t}</span><i><u style="width:${n(v)}%"></u></i><b>${n(v)} %</b></div>`;
+ const moy=(x,j)=>(n(x)/(n(j)||1)).toFixed(1).replace(".",",");
+ const ecart=n(a.p1)-n(a.p2);
+ const lecture=Math.abs(ecart)<12?"Les chiffres donnent un match équilibré, sans favori net.":`${ecart>0?d:e} part favori d’après les chiffres${Math.abs(ecart)>=30?" avec une marge nette":""}.`;
+ const buts=n(a.o25)>=55?"Le modèle attend un match plutôt ouvert.":n(a.o25)<=42?"Le modèle attend peu de buts.":"Le nombre de buts reste incertain.";
+ const lignes=[["Classement",n(a.dom?.rang)+"e",n(a.ext?.rang)+"e"],["Points",n(a.dom?.pts),n(a.ext?.pts)],["Buts marqués / match",moy(a.dom?.bp,a.dom?.j),moy(a.ext?.bp,a.ext?.j)],["Buts encaissés / match",moy(a.dom?.bc,a.dom?.j),moy(a.ext?.bc,a.ext?.j)],["Buts attendus",String(n(a.xd)).replace(".",","),String(n(a.xe)).replace(".",",")]];
+ return `<details class="an" data-k="${n(m.id)}" ${ouvertes.has(String(m.id))?"open":""}><summary>Voir l’analyse détaillée</summary>
+<h3>Probabilités estimées</h3>${barre(d,a.p1)}${barre("Match nul",a.pn)}${barre(e,a.p2)}${barre("Plus de 1,5 but",a.o15)}${barre("Plus de 2,5 buts",a.o25)}
+<h3>Comparatif</h3><table><tr><th></th><th>${d}</th><th>${e}</th></tr>${lignes.map(l=>`<tr><td>${l[0]}</td><td>${l[1]}</td><td>${l[2]}</td></tr>`).join("")}</table>
+<h3>Lecture du match</h3><p>${lecture} ${buts} ${a.signal?"":"Aucun signal n’est retenu : le match est trop indécis."}</p>
+<p class="mini">Calcul basé sur le classement. Blessures, suspensions et compositions non prises en compte.</p></details>`;
+}
 const prono=m=>pronos.find(p=>p.date===jour(m.utcDate)&&[m.homeTeam.name,m.homeTeam.shortName].some(n=>(n||"").toLowerCase()===String(p.domicile).toLowerCase()));
 function carte(m){
  const s=score(m),a=["TIMED","SCHEDULED"].includes(m.status)?auto[m.id]:null,p=prono(m),fini=m.status==="FINISHED";
@@ -114,7 +139,7 @@ function carte(m){
  const mid=(fini||live)&&s.home!=null?`${s.home} - ${s.away}`:"–";
  let res="";
  if(p&&fini&&gagne(p.signal,s.home,s.away)!==undefined){const g=gagne(p.signal,s.home,s.away);res=` <span class="${g?"ok":"ko"}">${g?"Gagné":"Perdu"}</span>`}
- return `<article class="card"><div class="top"><span>${esc(m.competition.name)}</span><span>${etat}</span></div><p class="teams">${esc(nom(m.homeTeam))} ${mid} ${esc(nom(m.awayTeam))}</p><div class="pick"><span>${!p&&a?"Signal auto":"Signal"}</span><span><b>${p?esc(LABEL[p.signal]||p.signal):a?`${esc(LABEL[a.signal])} · ${Number(a.p)} %`:"—"}</b>${res}</span></div></article>`;
+ return `<article class="card"><div class="top"><span>${esc(m.competition.name)}</span><span>${etat}</span></div><p class="teams">${esc(nom(m.homeTeam))} ${mid} ${esc(nom(m.awayTeam))}</p><div class="pick"><span>${!p&&a?.signal?"Signal auto":"Signal"}</span><span><b>${p?esc(LABEL[p.signal]||p.signal):a?.signal?`${esc(LABEL[a.signal])} · ${Number(a.p)} %`:"—"}</b>${res}</span></div>${a&&a.p1!==undefined?analyse(m,a):""}</article>`;
 }
 async function charger(){
  try{
@@ -134,7 +159,7 @@ async function charger(){
   matches.filter(m=>m.status==="FINISHED"&&jour(m.utcDate)>=limite).reverse().forEach(m=>(jours[jour(m.utcDate)]??=[]).push(m));
   const ouverts=new Set([...document.querySelectorAll("#week details[open]")].map(d=>d.dataset.j));
   $("week").innerHTML=Object.keys(jours).sort().reverse().map(j=>`<details data-j="${j}" ${ouverts.has(j)?"open":""}><summary class="card" style="cursor:pointer;font-weight:700">${new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})} · ${jours[j].length} match(s)</summary>${jours[j].map(carte).join("")}</details>`).join("")||'<p class="lead">Aucun match terminé sur cette période.</p>';
-  const v=du.find(prono)||du.find(m=>auto[m.id]&&["TIMED","SCHEDULED"].includes(m.status));
+  const v=du.find(prono)||du.find(m=>auto[m.id]?.signal&&["TIMED","SCHEDULED"].includes(m.status));
   $("vedette").innerHTML=v?"<h2>Match du jour</h2>"+carte(v):"";
   $("list").innerHTML=du.map(carte).join("")||'<p class="lead">Aucun match disponible aujourd’hui.</p>';
   $("results").innerHTML=passes.map(carte).join("")||'<p class="lead">Pas encore de résultats.</p>';
