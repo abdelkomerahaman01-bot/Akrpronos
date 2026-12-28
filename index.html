@@ -243,5 +243,25 @@ const t=setInterval(()=>{
 },100);
 })();
 </script>
+<style>#bas a[aria-current]{background:color-mix(in srgb,currentColor 18%,transparent);border-radius:10px}#bas a{padding:4px 0}</style>
+<script>
+(()=>{
+const pages=["direct","pronos","bientot","resultats","semaine","methode"];
+const main=document.querySelector("main");
+function ouvrir(){
+ let h=location.hash.slice(1);
+ if(!pages.includes(h))h="top";
+ for(const el of main.children){
+  if(el.tagName==="FOOTER")continue;
+  const accueil=!pages.includes(el.id);
+  el.hidden=h==="top"?!accueil:!(el.id===h||(h==="pronos"&&el.id==="bientot"));
+ }
+ document.querySelectorAll("#bas a").forEach(a=>a.getAttribute("href")==="#"+h?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+ scrollTo({top:0,behavior:"instant"});
+}
+addEventListener("hashchange",ouvrir);
+ouvrir();
+})();
+</script>
 </body>
 </html>
