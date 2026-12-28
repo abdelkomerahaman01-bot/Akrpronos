@@ -1,0 +1,9 @@
+{
+  "name": "akrpronos",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "build": {
+    "command": "mkdir -p public && for f in index.html pronos.json manifest.json icon-192.png icon-512.png; do if [ -f $f ]; then cp $f public/; fi; done"
+  },
+  "assets": { "directory": "./public", "binding": "ASSETS" }
+}
