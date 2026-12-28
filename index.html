@@ -158,7 +158,7 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 </div>
 <div id="vedette"></div>
 <section id="direct"><h2 style="color:var(--lime)">● En direct</h2><div id="live"><p class="lead">Chargement…</p></div></section>
-<section id="pronos"><h2>Pronostics</h2><p class="lead" style="font-size:.85rem">« Signal auto » : estimation calculée à partir des buts au classement, sans tenir compte des blessures. Aucun gain garanti.</p><div id="list"></div></section>
+<section id="pronos"><h2>Pronostics</h2><div class="onglets"><button type="button" data-sport="foot" aria-pressed="true">⚽ Football</button><button type="button" data-sport="basket" aria-pressed="false">🏀 Basket</button></div><div id="pbasket" hidden></div><p class="lead pfoot" style="font-size:.85rem">« Signal auto » : estimation calculée à partir des buts au classement, sans tenir compte des blessures. Aucun gain garanti.</p><div id="list"></div></section>
 <section id="bientot"><h2>Demain</h2><div id="demain"></div></section>
 <section id="resultats"><h2>Résultats</h2><div id="bilan"></div><div id="results"></div></section>
 <section id="favoris"><h2>Mes favoris</h2><div id="suivies" class="favs"></div><div id="mesfavoris"></div></section>
@@ -252,6 +252,16 @@ function carte(m){
  if(p&&fini&&gagne(p.signal,s.home,s.away)!==undefined){const g=gagne(p.signal,s.home,s.away);res=` <span class="${g?"ok":"ko"}">${g?"Gagné":"Perdu"}</span>`}
  return `<article class="card"><div class="top"><span>${esc(m.competition.name)}</span><span>${etat}</span></div><div class="affiche"><div>${logo(m.homeTeam)}<span>${esc(nom(m.homeTeam))}</span></div><b>${mid}</b><div>${logo(m.awayTeam)}<span>${esc(nom(m.awayTeam))}</span></div></div>${["TIMED","SCHEDULED"].includes(m.status)?`<p class="rebours" data-debut="${esc(m.utcDate)}"></p>`:""}<div class="favs">${etoile(m.homeTeam)}${etoile(m.awayTeam)}</div><div class="pick"><span>${!p&&a?.signal?"Signal auto":"Signal"}</span><span><b>${p?esc(LABEL[p.signal]||p.signal):a?.signal?`${esc(LABEL[a.signal])} · ${Number(a.p)} %`:"—"}</b>${res}</span></div>${a&&a.p1!==undefined?analyse(m,a):""}</article>`;
 }
+const ORDRE=["CL","PL","PD","SA","BL1","FL1","DED","PPL","ELC","BSA","CLI","EC","WC"];
+const rangC=c=>{const i=ORDRE.indexOf(c.code);return i<0?99:i};
+function grouper(l){
+ const g=new Map();
+ for(const m of l){const k=m.competition.name;g.has(k)||g.set(k,[]);g.get(k).push(m)}
+ return [...g].sort((a,b)=>rangC(a[1][0].competition)-rangC(b[1][0].competition)).map(([k,x])=>{
+  const e=x[0].competition.emblem;
+  return `<h3 class="champ">${/^https:\/\//.test(e||"")?`<img src="${esc(e)}" alt="" width="24" height="24" onerror="this.remove()">`:""}${esc(k)} <small>${x.length}</small></h3>${x.sort((a,b)=>a.utcDate.localeCompare(b.utcDate)).map(carte).join("")}`;
+ }).join("");
+}
 async function charger(){
  try{
   const [r,p]=await Promise.all([fetch("/api/matchs"),fetch("/pronos.json",{cache:"no-store"})]);
@@ -263,21 +273,21 @@ async function charger(){
   const du=matches.filter(m=>jour(m.utcDate)===auj);
   const passes=matches.filter(m=>m.status==="FINISHED"&&prono(m)).reverse();
   const dm=matches.filter(m=>jour(m.utcDate)===jour(Date.now()+86400000));
-  $("demain").innerHTML=dm.map(carte).join("")||'<p class="lead">Aucun match disponible demain.</p>';
+  $("demain").innerHTML=grouper(dm)||'<p class="lead">Aucun match disponible demain.</p>';
   const en=matches.filter(m=>["IN_PLAY","PAUSED"].includes(m.status));
-  $("live").innerHTML=en.map(carte).join("")||'<p class="lead">Aucun match en direct pour le moment.</p>';
+  $("live").innerHTML=grouper(en)||'<p class="lead">Aucun match en direct pour le moment.</p>';
   const limite=jour(Date.now()-6*86400000),jours={};
   matches.filter(m=>m.status==="FINISHED"&&jour(m.utcDate)>=limite).reverse().forEach(m=>(jours[jour(m.utcDate)]??=[]).push(m));
   const ouverts=new Set([...document.querySelectorAll("#week details[open]")].map(d=>d.dataset.j));
-  $("week").innerHTML=Object.keys(jours).sort().reverse().map(j=>`<details data-j="${j}" ${ouverts.has(j)?"open":""}><summary class="card" style="cursor:pointer;font-weight:700">${new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})} · ${jours[j].length} match(s)</summary>${jours[j].map(carte).join("")}</details>`).join("")||'<p class="lead">Aucun match terminé sur cette période.</p>';
+  $("week").innerHTML=Object.keys(jours).sort().reverse().map(j=>`<details data-j="${j}" ${ouverts.has(j)?"open":""}><summary class="card" style="cursor:pointer;font-weight:700">${new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})} · ${jours[j].length} match(s)</summary>${grouper(jours[j])}</details>`).join("")||'<p class="lead">Aucun match terminé sur cette période.</p>';
   tous=matches;voirFavoris();
   const notes=passes.map(m=>gagne(prono(m).signal,score(m).home,score(m).away)).filter(g=>g!==undefined);
   const g=notes.filter(Boolean).length;
   $("bilan").innerHTML=`<div class="bil"><div><b>${g}</b>Gagnés</div><div><b>${notes.length-g}</b>Perdus</div><div><b>${notes.length?Math.round(g*100/notes.length)+" %":"—"}</b>Réussite</div></div><p class="lead" style="font-size:.85rem">Vos pronostics des 7 derniers jours, gagnés et perdus. Les signaux automatiques ne sont pas comptés.</p>`;
   const v=du.find(prono)||du.find(m=>auto[m.id]?.signal&&["TIMED","SCHEDULED"].includes(m.status));
   $("vedette").innerHTML=v?"<h2>Match du jour</h2>"+carte(v):"";
-  $("list").innerHTML=du.map(carte).join("")||'<p class="lead">Aucun match disponible aujourd’hui.</p>';
-  $("results").innerHTML=passes.map(carte).join("")||'<p class="lead">Pas encore de résultats.</p>';
+  $("list").innerHTML=grouper(du)||'<p class="lead">Aucun match disponible aujourd’hui.</p>';
+  $("results").innerHTML=grouper(passes)||'<p class="lead">Pas encore de résultats.</p>';
  }catch(e){$("live").innerHTML='<p class="lead">Direct indisponible.</p>';$("list").innerHTML='<p class="lead">Impossible de charger les matchs. Réessayez dans une minute.</p>'}
 }
 $("date").textContent=new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"});
@@ -403,7 +413,9 @@ function afficher(id){
  const el=document.getElementById(id),q=el.querySelector(".chercher").value.toLowerCase(),d=donnees[id];
  if(!d)return;
  const l=d.filter(m=>[m.dom,m.ext,m.ligue,m.pays].join(" ").toLowerCase().includes(q));
- el.querySelector(".sliste").innerHTML=l.slice(0,60).map(carte).join("")||'<p class="lead">Aucun match trouvé.</p>';
+ const g=new Map();
+ for(const m of l){const k=m.ligue+" · "+m.pays;g.has(k)||g.set(k,[]);g.get(k).push(m)}
+ el.querySelector(".sliste").innerHTML=[...g].map(([k,x])=>`<h3 class="champ">${texte(k)} <small>${x.length}</small></h3>${x.map(carte).join("")}`).join("")||'<p class="lead">Aucun match trouvé.</p>';
 }
 async function ouvrir(){
  const id=location.hash.slice(1),s=sportDe[id];if(!s)return;
@@ -418,6 +430,52 @@ async function ouvrir(){
 }
 document.querySelectorAll(".chercher").forEach(i=>i.oninput=()=>afficher(i.closest("section").id));
 addEventListener("hashchange",ouvrir);ouvrir();
+})();
+</script>
+<style>
+.onglets{display:flex;gap:8px;margin-bottom:12px}.onglets button{flex:1;background:var(--card);color:var(--fg);border:1px solid var(--line);padding:12px}
+.onglets button[aria-pressed=true]{background:var(--lime);color:var(--ink);border-color:var(--lime);font-weight:800}
+.champ{display:flex;align-items:center;gap:8px;margin:20px 0 8px;padding:8px 10px;border-left:4px solid var(--c,var(--teal));background:var(--card);border-radius:6px;text-transform:none}
+.champ img{background:#fff;border-radius:4px;padding:2px;object-fit:contain}.champ small{margin-left:auto;opacity:.7}
+main.basket #list,main.basket #bientot,main.basket .pfoot{display:none}
+</style>
+<script>
+(()=>{
+const zone=document.getElementById("pbasket"),main=document.querySelector("main");
+const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const n=v=>Number(v)||0;
+const img=u=>/^https:\/\//.test(u||"")?`<img src="${t(u)}" alt="" width="48" height="48" loading="lazy" onerror="this.style.visibility='hidden'">`:"";
+const barre=(nom,v)=>`<div class="pb"><span>${nom}</span><i><u style="width:${n(v)}%"></u></i><b>${n(v)} %</b></div>`;
+function carte(m){
+ const debut=new Date(m.debut),avenir=debut>Date.now(),reporte=/postpon|cancel|susp/i.test(m.statut),p=m.prono;
+ const etat=m.direct?"En direct":reporte?"Reporté":avenir?debut.toLocaleString("fr-FR",{timeZone:"Africa/Douala",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"Terminé";
+ const mid=!avenir&&m.sd!=null&&m.se!=null?`${n(m.sd)} - ${n(m.se)}`:"–";
+ const signal=p&&Math.max(p.p1,p.p2)>=65?`Victoire ${t(p.p1>p.p2?m.dom:m.ext)} (${Math.max(p.p1,p.p2)} %)`:"Match indécis, pas de signal";
+ const an=p?`<div class="pick"><span>Signal auto</span><span><b>${signal}</b></span></div><details class="an"><summary>Voir l’analyse détaillée</summary>${barre(t(m.dom),p.p1)}${barre(t(m.ext),p.p2)}
+<table><tr><th></th><th>${t(m.dom)}</th><th>${t(m.ext)}</th></tr><tr><td>Victoires / défaites</td><td>${n(p.dom.v)} / ${n(p.dom.d)}</td><td>${n(p.ext.v)} / ${n(p.ext.d)}</td></tr><tr><td>Classement</td><td>${n(p.dom.rang)||"—"}</td><td>${n(p.ext.rang)||"—"}</td></tr>${p.total?`<tr><td>Points attendus</td><td>${n(p.xd)}</td><td>${n(p.xe)}</td></tr>`:""}</table>${p.total?`<p>Total de points attendu : environ <b>${n(p.total)}</b></p>`:""}<p class="mini">Estimation à partir du classement. Blessures et absences non prises en compte. Aucun gain garanti.</p></details>`:"";
+ return `<article class="card"><div class="top"><span>${t(m.ligue)}</span><span>${etat}</span></div><div class="affiche"><div>${img(m.domLogo)}<span>${t(m.dom)}</span></div><b>${mid}</b><div>${img(m.extLogo)}<span>${t(m.ext)}</span></div></div>${avenir&&!reporte?`<p class="rebours" data-debut="${t(m.debut)}"></p>`:""}${an}</article>`;
+}
+const grouper=l=>{const g=new Map();for(const m of l){g.has(m.ligue)||g.set(m.ligue,[]);g.get(m.ligue).push(m)}
+ return [...g].sort((a,b)=>/nba/i.test(b[0])-/nba/i.test(a[0])||a[0].localeCompare(b[0])).map(([k,x])=>`<h3 class="champ">${t(k)} <small>${x.length}</small></h3>${x.sort((a,b)=>a.debut.localeCompare(b.debut)).map(carte).join("")}`).join("")};
+let charge=0;
+async function charger(){
+ if(Date.now()-charge<600000)return;
+ zone.innerHTML='<p class="lead">Chargement…</p>';
+ try{
+  const r=await fetch("/api/basket"),d=await r.json();
+  if(!r.ok)throw new Error(d.erreur);
+  const f=x=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Douala"}).format(x);
+  const bloc=(titre,date)=>{const l=d.matches.filter(m=>f(new Date(m.debut))===date);return l.length?`<h2>${titre}</h2>${grouper(l)}`:""};
+  zone.innerHTML=bloc("Aujourd’hui",f(Date.now()))+bloc("Demain",f(Date.now()+86400000))||'<p class="lead">Aucun match de basket disponible.</p>';
+  charge=Date.now();
+ }catch(e){zone.innerHTML=`<p class="lead">Pronostics basket indisponibles. ${t(e.message)}</p><p><a class="part" style="background:#ff9a4d" href="#basket">Voir les matchs de basket</a></p>`}
+}
+document.querySelectorAll(".onglets button").forEach(b=>b.onclick=()=>{
+ const basket=b.dataset.sport==="basket";
+ main.classList.toggle("basket",basket);zone.hidden=!basket;
+ document.querySelectorAll(".onglets button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+ if(basket)charger();
+});
 })();
 </script>
 </body>
