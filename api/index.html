@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AKRPRONOS</title>
+<meta name="claude:search" content="AKRPRONOS est un site de pronostics football en français, au thème bleu nuit et turquoise. On y voit le match du jour, les pronostics, les résultats et la méthode, et on copie le code 1AKR. Les matchs affichés au départ sont des exemples.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;600;700&display=swap">
+<style>
+/* Layout : en-tête collant, grand titre, carte « match du jour », listes */
+:root{--bg:#13213a;--card:#1a2a44;--line:#2d3e5a;--fg:#f4f7f8;--muted:#8d9bb0;--teal:#19d3ae;--lime:#d4ff3f;--ink:#08131f;--ko:#ff8a78;color-scheme:dark;
+--disp:"Barlow Condensed","Arial Narrow",sans-serif;--body:Inter,system-ui,sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 var(--body)}
+.wrap{max-width:720px;margin:auto;padding-left:max(22px,env(safe-area-inset-left,0px));padding-right:max(22px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);border-bottom:1px solid var(--line);z-index:9}
+.bar{display:flex;align-items:center;gap:10px;padding-block:14px}
+.logo{display:flex;align-items:center;gap:10px;font:800 1.5rem var(--disp);letter-spacing:.14em;margin-right:auto}
+.logo b{background:var(--teal);color:var(--ink);letter-spacing:-.02em;padding:0 7px;transform:skewX(-8deg)}
+button{font:700 .9rem var(--body);color:var(--fg);background:none;border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+#code{color:var(--teal);white-space:pre-line;font-size:.7rem;line-height:1.35;padding:6px 8px;text-align:center}
+#burger{border:0;font-size:1.5rem;line-height:1;padding:6px}
+#menu{display:flex;flex-direction:column;padding-bottom:12px}
+#menu a{color:var(--fg);text-decoration:none;padding:8px 0;font-weight:600}
+.eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:12px;font-size:.75rem;font-weight:700;letter-spacing:.22em;color:var(--muted);text-transform:uppercase;margin-top:44px}
+.eyebrow span:first-child{color:var(--teal)}
+.eyebrow span:first-child::before{content:"";display:inline-block;width:30px;height:2px;background:var(--teal);vertical-align:middle;margin-right:10px}
+h1{font:800 clamp(3.6rem,17.5vw,7rem)/.9 var(--disp);letter-spacing:-.02em;text-transform:uppercase;margin:24px 0}
+h1 em{font-style:normal;color:var(--teal);display:block}
+.lead{color:var(--muted);font-size:1.05rem;line-height:1.8;max-width:46ch}
+.cta{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-block:28px 44px}
+.cta a{color:var(--fg);font-weight:700;text-decoration:none}
+.cta .main{background:var(--teal);color:var(--ink);border-radius:6px;padding:18px 22px;letter-spacing:.08em;text-transform:uppercase;font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+.top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.72rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.top span:first-child{color:var(--teal)}
+.duel{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;justify-items:center;gap:8px;margin-block:22px}
+.club{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;background:var(--teal);color:var(--ink);font-weight:700;border:6px solid #5ee0c5}
+.club+*+.club{background:var(--lime);border-color:#e3ff82}
+.pick{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.pick b{color:var(--teal)}
+.teams{font:700 1.6rem/1.15 var(--disp);text-transform:uppercase;margin:10px 0 0}
+h2{font:800 2.4rem var(--disp);text-transform:uppercase;margin:36px 0 14px}
+section{scroll-margin-top:90px}
+.ok{color:var(--lime);font-weight:700}.ko{color:var(--ko);font-weight:700}
+footer{border-top:1px solid var(--line);margin-top:36px;padding-block:18px 24px;color:var(--muted);font-size:.8rem}
+</style>
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="bar"><div class="logo"><b>AKR</b>PRONOS</div>
+<button id="code" aria-label="Copier le code promo 1xBet 1AKR">Code promo 1xBet
+1AKR ⧉</button>
+<button id="burger" aria-label="Menu" aria-expanded="false">☰</button></div>
+<nav id="menu" hidden><a href="#direct">En direct</a><a href="#pronos">Pronostics</a><a href="#resultats">Résultats</a><a href="#semaine">7 derniers jours</a><a href="#methode">Notre méthode</a></nav>
+</div></header>
+<main class="wrap">
+<div class="eyebrow"><span>Signal football</span><span id="date"></span></div>
+<h1>Lire le match. <em>Jouer le signal.</em></h1>
+<p class="lead">Les pronostics football qui vont à l’essentiel. Une lecture claire, des signaux précis, avant le coup d’envoi.</p>
+<div class="cta"><a class="main" href="#pronos">Voir les pronostics ↗</a><a href="#methode">Notre méthode ↗</a></div>
+<div class="card">
+<div class="top"><span>Code promo 1xBet</span><span>18+</span></div>
+<p class="teams" style="font-size:2.4rem;color:var(--lime)">1AKR</p>
+<p style="margin:6px 0 0;color:var(--muted)">Saisissez ce code à l’inscription sur 1xBet. AKRPRONOS peut recevoir une commission.</p>
+<button id="code2" style="margin-top:12px">Copier le code</button>
+</div>
+<div id="vedette"></div>
+<section id="direct"><h2 style="color:var(--lime)">● En direct</h2><div id="live"><p class="lead">Chargement…</p></div></section>
+<section id="pronos"><h2>Pronostics</h2><p class="lead" style="font-size:.85rem">« Signal auto » : estimation calculée à partir des buts au classement, sans tenir compte des blessures. Aucun gain garanti.</p><div id="list"></div><h2>Demain</h2><div id="demain"></div></section>
+<section id="resultats"><h2>Résultats</h2><div id="results"></div></section>
+<section id="semaine"><h2>7 derniers jours</h2><div id="week"></div></section>
+<section id="methode"><h2>Notre méthode</h2>
+<p class="lead">Pour chaque match, on regarde la forme récente, les absences et les confrontations passées, puis on retient un seul signal. Un signal reste un avis, jamais une garantie.</p></section>
+<footer>Réservé aux plus de 18 ans. Si vous pariez, ne misez que ce que vous pouvez perdre et faites une pause si le jeu devient un problème. Données football : football-data.org. Heures du Cameroun.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const TZ="Africa/Douala";
+const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const jour=d=>new Intl.DateTimeFormat("en-CA",{timeZone:TZ}).format(new Date(d));
+const heure=d=>new Date(d).toLocaleTimeString("fr-FR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
+const LABEL={"1":"Victoire domicile","N":"Match nul","2":"Victoire extérieur","+1.5":"Plus de 1,5 but","+2.5":"Plus de 2,5 buts"};
+const gagne=(p,h,a)=>({"1":h>a,"N":h===a,"2":a>h,"+1.5":h+a>1,"+2.5":h+a>2})[p];
+const score=m=>m.score.regularTime||m.score.fullTime;
+const nom=t=>t.shortName||t.name||"À confirmer";
+let pronos=[],auto={};
+const prono=m=>pronos.find(p=>p.date===jour(m.utcDate)&&[m.homeTeam.name,m.homeTeam.shortName].some(n=>(n||"").toLowerCase()===String(p.domicile).toLowerCase()));
+function carte(m){
+ const s=score(m),a=["TIMED","SCHEDULED"].includes(m.status)?auto[m.id]:null,p=prono(m),fini=m.status==="FINISHED";
+ const live=["IN_PLAY","PAUSED"].includes(m.status);
+ const etat=fini?"Terminé":live?"En direct":["POSTPONED","CANCELLED","SUSPENDED"].includes(m.status)?"Reporté":heure(m.utcDate);
+ const mid=(fini||live)&&s.home!=null?`${s.home} - ${s.away}`:"–";
+ let res="";
+ if(p&&fini&&gagne(p.signal,s.home,s.away)!==undefined){const g=gagne(p.signal,s.home,s.away);res=` <span class="${g?"ok":"ko"}">${g?"Gagné":"Perdu"}</span>`}
+ return `<article class="card"><div class="top"><span>${esc(m.competition.name)}</span><span>${etat}</span></div><p class="teams">${esc(nom(m.homeTeam))} ${mid} ${esc(nom(m.awayTeam))}</p><div class="pick"><span>${!p&&a?"Signal auto":"Signal"}</span><span><b>${p?esc(LABEL[p.signal]||p.signal):a?`${esc(LABEL[a.signal])} · ${Number(a.p)} %`:"—"}</b>${res}</span></div></article>`;
+}
+async function charger(){
+ try{
+  const [r,p]=await Promise.all([fetch("/api/matchs"),fetch("/pronos.json",{cache:"no-store"})]);
+  if(!r.ok)throw 0;
+  const {matches}=await r.json();
+  pronos=p.ok?await p.json():[];
+  try{const x=await fetch("/api/analyse");if(x.ok)auto=(await x.json()).pronos}catch(e){}
+  const auj=jour(Date.now());
+  const du=matches.filter(m=>jour(m.utcDate)===auj);
+  const passes=matches.filter(m=>m.status==="FINISHED"&&prono(m)).reverse();
+  const dm=matches.filter(m=>jour(m.utcDate)===jour(Date.now()+86400000));
+  $("demain").innerHTML=dm.map(carte).join("")||'<p class="lead">Aucun match disponible demain.</p>';
+  const en=matches.filter(m=>["IN_PLAY","PAUSED"].includes(m.status));
+  $("live").innerHTML=en.map(carte).join("")||'<p class="lead">Aucun match en direct pour le moment.</p>';
+  const limite=jour(Date.now()-6*86400000),jours={};
+  matches.filter(m=>m.status==="FINISHED"&&jour(m.utcDate)>=limite).reverse().forEach(m=>(jours[jour(m.utcDate)]??=[]).push(m));
+  const ouverts=new Set([...document.querySelectorAll("#week details[open]")].map(d=>d.dataset.j));
+  $("week").innerHTML=Object.keys(jours).sort().reverse().map(j=>`<details data-j="${j}" ${ouverts.has(j)?"open":""}><summary class="card" style="cursor:pointer;font-weight:700;text-transform:capitalize">${new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})} · ${jours[j].length} match(s)</summary>${jours[j].map(carte).join("")}</details>`).join("")||'<p class="lead">Aucun match terminé sur cette période.</p>';
+  const v=du.find(prono)||du.find(m=>auto[m.id]&&["TIMED","SCHEDULED"].includes(m.status));
+  $("vedette").innerHTML=v?"<h2>Match du jour</h2>"+carte(v):"";
+  $("list").innerHTML=du.map(carte).join("")||'<p class="lead">Aucun match disponible aujourd’hui.</p>';
+  $("results").innerHTML=passes.map(carte).join("")||'<p class="lead">Pas encore de résultats.</p>';
+ }catch(e){$("live").innerHTML='<p class="lead">Direct indisponible.</p>';$("list").innerHTML='<p class="lead">Impossible de charger les matchs. Réessayez dans une minute.</p>'}
+}
+$("date").textContent=new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"});
+const menu=$("menu"),burger=$("burger");
+const toggle=o=>{menu.hidden=!o;burger.setAttribute("aria-expanded",o)};
+burger.onclick=()=>toggle(menu.hidden);
+menu.onclick=()=>toggle(false);
+$("code").onclick=e=>{const b=e.currentTarget;const done=t=>{b.textContent=t;setTimeout(()=>b.textContent="Code promo 1xBet\n1AKR ⧉",1500)};
+(navigator.clipboard?navigator.clipboard.writeText("1AKR"):Promise.reject()).then(()=>done("Copié"),()=>{getSelection().selectAllChildren(b)})};
+$("code2").onclick=e=>{const b=e.currentTarget;(navigator.clipboard?navigator.clipboard.writeText("1AKR"):Promise.reject()).then(()=>{b.textContent="Code copié"},()=>{b.textContent="Appui long sur 1AKR pour copier"})};
+charger();setInterval(charger,60000);
+</script>
+</body>
+</html>
