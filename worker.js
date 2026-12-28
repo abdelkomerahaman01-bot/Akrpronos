@@ -12,60 +12,121 @@ const sources = {
 };
 const dejaCouverts = [1, 2, 4, 39, 40, 61, 71, 78, 88, 94, 135, 140];
 
+// ---------- Relais : si un fournisseur est bloqué (quota, panne), on passe au suivant ----------
+const jourDouala = j => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala" }).format(Date.now() + j * 86400000);
+
+async function relais(...essais) {
+  let erreur;
+  for (const essai of essais) {
+    try { return await essai(); } catch (e) { erreur = e; }
+  }
+  throw erreur;
+}
+
+async function apiSports(env, s, j) {
+  if (!env.API_SPORTS_KEY) throw new Error("clé absente");
+  const r = await fetch(`${sources[s]}?date=${jourDouala(j)}&timezone=Africa/Douala`, {
+    headers: { "x-apisports-key": env.API_SPORTS_KEY },
+    cf: { cacheTtlByStatus: { "200-299": j ? 21600 : 1800, "300-599": 0 }, cacheEverything: true }
+  });
+  const brut = await r.json();
+  // Quota atteint : API-Sports répond avec un champ "errors"
+  if (!r.ok || Object.keys(brut.errors || {}).length) throw new Error("quota ou clé API-Sports");
+  return brut.response;
+}
+
+async function sportApi(env, chemin, duree) {
+  const m = memoire[chemin];
+  if (m && Date.now() < m.fin) return m.data;
+  if (!env.SPORTAPI_KEY) throw new Error("clé absente");
+  const r = await fetch("https://sportapi.ai/api" + chemin, {
+    headers: { "X-Api-Key": env.SPORTAPI_KEY },
+    cf: { cacheTtlByStatus: { "200-299": duree, "300-599": 0 }, cacheEverything: true }
+  });
+  if (!r.ok) throw new Error("SportAPI " + r.status);
+  const data = (await r.json()).data || [];
+  memoire[chemin] = { data, fin: Date.now() + duree * 1000 };
+  return data;
+}
+const basketApi = (env, j) => sportApi(env, `/basketball/games/date/${jourDouala(j)}?tz=Africa/Douala`, j ? 10800 : 900);
+const footApi = (env, j) => sportApi(env, `/fixtures/date/${jourDouala(j)}`, j ? 10800 : 900);
+
+// Mise au même format, quel que soit le fournisseur
+const deApiSports = (x, s) => {
+  const foot = s === "foot";
+  return {
+    debut: foot ? x.fixture.date : x.date,
+    etat: foot ? x.fixture.status.short : x.status.short,
+    ligue: x.league.name,
+    pays: (foot ? x.league.country : x.country?.name) || "",
+    dom: x.teams.home.name, domLogo: x.teams.home.logo,
+    ext: x.teams.away.name, extLogo: x.teams.away.logo,
+    sd: foot ? x.goals.home : x.scores.home.total,
+    se: foot ? x.goals.away : x.scores.away.total
+  };
+};
+const utc = d => d && !/(Z|[+-]\d\d:?\d\d)$/.test(d) ? d.replace(" ", "T") + "Z" : d;
+const ETATS = { Scheduled: "NS", FT: "FT", AET: "AET", PENS: "PEN", Postponed: "PST", Suspended: "PST", Cancelled: "CANC" };
+const footDeSportApi = x => ({
+  debut: utc(x.kickoff_utc), etat: ETATS[x.status] || "LIVE", ligue: x.league_name, pays: x.league_geo || "",
+  dom: x.home_team, domLogo: x.home_logo, ext: x.away_team, extLogo: x.away_logo, sd: x.home_score, se: x.away_score
+});
+const nomLigue = g => typeof g.league === "object" && g.league ? g.league.name : String(g.league);
+const basketDeSportApi = g => ({
+  debut: utc(g.start), ligue: nomLigue(g), pays: "",
+  etat: g.live ? "LIVE" : /postpon|cancel|susp/i.test(g.status) ? "PST" : new Date(utc(g.start)) > Date.now() ? "NS" : "FT",
+  dom: g.home?.name, domLogo: g.home?.logo_url, ext: g.away?.name, extLogo: g.away?.logo_url,
+  sd: g.home?.score, se: g.away?.score
+});
+
 async function sports(url, env) {
   const s = url.searchParams.get("s"), j = url.searchParams.get("j") === "1" ? 1 : 0;
   if (!sources[s]) return Response.json({ erreur: "sport inconnu" }, { status: 404 });
   const cle = s + j, m = memoire[cle];
   if (m && Date.now() < m.fin) return Response.json(m.data);
-  // en-CA donne le format année-mois-jour
-  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala" }).format(Date.now() + j * 86400000);
-  const duree = j ? 21600 : 1800;
   try {
-    const r = await fetch(`${sources[s]}?date=${date}&timezone=Africa/Douala`, {
-      headers: { "x-apisports-key": env.API_SPORTS_KEY },
-      cf: { cacheTtl: duree, cacheEverything: true }
-    });
-    const brut = await r.json();
-    if (!r.ok || Object.keys(brut.errors || {}).length) return Response.json({ erreur: "quota ou clé" }, { status: 502 });
-    let liste = brut.response;
-    if (s === "foot") liste = liste.filter(x => !dejaCouverts.includes(x.league.id));
-    const matches = liste.map(x => {
-      const foot = s === "foot";
-      return {
-        debut: foot ? x.fixture.date : x.date,
-        etat: foot ? x.fixture.status.short : x.status.short,
-        ligue: x.league.name,
-        pays: (foot ? x.league.country : x.country?.name) || "",
-        dom: x.teams.home.name, domLogo: x.teams.home.logo,
-        ext: x.teams.away.name, extLogo: x.teams.away.logo,
-        sd: foot ? x.goals.home : x.scores.home.total,
-        se: foot ? x.goals.away : x.scores.away.total
-      };
-    });
+    const liste = await relais(
+      async () => (await apiSports(env, s, j))
+        .filter(x => s !== "foot" || !dejaCouverts.includes(x.league.id))
+        .map(x => deApiSports(x, s)),
+      async () => s === "foot"
+        ? (await footApi(env, j)).map(footDeSportApi)
+        : (await basketApi(env, j)).map(basketDeSportApi)
+    );
     const rang = x => x.pays === "Cameroon" ? 0 : x.pays === "World" ? 1 : /NBA|Euroleague/i.test(x.ligue) ? 2 : 3;
-    matches.sort((a, b) => rang(a) - rang(b) || a.debut.localeCompare(b.debut));
-    const data = { matches: matches.slice(0, 150) };
-    memoire[cle] = { data, fin: Date.now() + duree * 1000 };
+    liste.sort((a, b) => rang(a) - rang(b) || String(a.debut).localeCompare(String(b.debut)));
+    const data = { matches: liste.slice(0, 150) };
+    memoire[cle] = { data, fin: Date.now() + (j ? 21600 : 1800) * 1000 };
     return Response.json(data);
   } catch (e) {
+    if (m) return Response.json(m.data); // dernières données connues
     return Response.json({ erreur: "service indisponible" }, { status: 502 });
   }
 }
 
-// Pronostics basket (SportAPI, clé secrète SPORTAPI_KEY)
-async function lireBasket(env, chemin, duree) {
-  const m = memoire[chemin];
-  if (m && Date.now() < m.fin) return m.data;
-  const r = await fetch("https://sportapi.ai/api/basketball" + chemin, {
-    headers: { "X-Api-Key": env.SPORTAPI_KEY },
-    cf: { cacheTtlByStatus: { "200-299": duree, "300-599": 0 }, cacheEverything: true }
-  });
-  if (!r.ok) throw new Error(r.status);
-  const data = (await r.json()).data || [];
-  memoire[chemin] = { data, fin: Date.now() + duree * 1000 };
-  return data;
+// Secours de football-data.org : mêmes champs, matchs d'aujourd'hui et de demain seulement
+const STATUTS = { FT: "FINISHED", AET: "FINISHED", PEN: "FINISHED", PENS: "FINISHED", NS: "TIMED", TBD: "TIMED", Scheduled: "TIMED",
+  HT: "PAUSED", PST: "POSTPONED", Postponed: "POSTPONED", CANC: "CANCELLED", ABD: "CANCELLED", Cancelled: "CANCELLED", SUSP: "SUSPENDED", INT: "SUSPENDED", Suspended: "SUSPENDED" };
+const match = (id, date, statut, ligue, embleme, dom, domLogo, ext, extLogo, sd, se) => ({
+  id, utcDate: new Date(date).toISOString(), status: STATUTS[statut] || "IN_PLAY",
+  competition: { name: ligue, code: String(ligue), emblem: embleme },
+  homeTeam: { name: dom, shortName: dom, crest: domLogo }, awayTeam: { name: ext, shortName: ext, crest: extLogo },
+  score: { fullTime: { home: sd, away: se }, halfTime: {} }
+});
+
+function secoursMatchs(env) {
+  const deux = async f => (await Promise.all([0, 1].map(f))).flat();
+  return relais(
+    () => deux(async j => (await apiSports(env, "foot", j)).filter(x => dejaCouverts.includes(x.league.id))
+      .map(x => match("a" + x.fixture.id, x.fixture.date, x.fixture.status.short, x.league.name, x.league.logo,
+        x.teams.home.name, x.teams.home.logo, x.teams.away.name, x.teams.away.logo, x.goals.home, x.goals.away))),
+    () => deux(async j => (await footApi(env, j)).slice(0, 60)
+      .map(x => match("s" + x.id, utc(x.kickoff_utc), x.minute === "HT" ? "HT" : x.status, x.league_name, "",
+        x.home_team, x.home_logo, x.away_team, x.away_logo, x.home_score, x.away_score)))
+  );
 }
 
+// Pronostics basket (SportAPI, clé secrète SPORTAPI_KEY)
 function estimer(d, e) {
   if (!d || !e || d.played < 5 || e.played < 5) return null;
   const taux = x => (x.won + 2) / (x.played + 4);
@@ -83,11 +144,8 @@ function estimer(d, e) {
 }
 
 async function basket(env) {
-  if (!env.SPORTAPI_KEY) return Response.json({ erreur: "clé SPORTAPI_KEY absente" }, { status: 502 });
-  const jour = j => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala" }).format(Date.now() + j * 86400000);
   try {
-    const lots = await Promise.all([0, 1].map(j =>
-      lireBasket(env, `/games/date/${jour(j)}?tz=Africa/Douala`, j ? 10800 : 900)));
+    const lots = await Promise.all([0, 1].map(j => basketApi(env, j)));
     const ligue = g => typeof g.league === "object" && g.league
       ? { nom: g.league.name, code: g.league.slug || g.league.id }
       : { nom: String(g.league), code: g.league };
@@ -102,7 +160,7 @@ async function basket(env) {
     const rangs = {};
     await Promise.all(codes.map(async code => {
       try {
-        const groupes = await lireBasket(env, `/standings/${encodeURIComponent(code)}`, 43200);
+        const groupes = await sportApi(env, `/basketball/standings/${encodeURIComponent(code)}`, 43200);
         rangs[code] = new Map(groupes.flatMap(x => x.table || []).map(l => [l.team.id, l]));
       } catch (e) {}
     }));
@@ -112,7 +170,18 @@ async function basket(env) {
     }
     return Response.json({ matches });
   } catch (e) {
-    return Response.json({ erreur: "SportAPI : " + e.message }, { status: 502 });
+    // SportAPI bloqué : on affiche les matchs d'API-Sports, sans pronostics
+    try {
+      const lots = await Promise.all([0, 1].map(j => apiSports(env, "basket", j)));
+      const matches = lots.flat().map(x => {
+        const m = deApiSports(x, "basket");
+        return { ...m, statut: m.etat, direct: /^(Q[1-4]|OT|BT|HT)$/.test(m.etat) };
+      });
+      matches.sort((a, b) => /^NBA$/i.test(b.ligue) - /^NBA$/i.test(a.ligue));
+      return Response.json({ matches: matches.slice(0, 150) });
+    } catch (e2) {
+      return Response.json({ erreur: e.message + " / " + e2.message }, { status: 502 });
+    }
   }
 }
 
@@ -140,7 +209,16 @@ export default {
       json: data => { corps = JSON.stringify(data); }
     };
     await handler({}, res);
+    if (chemin === "/api/matchs" && status !== 200) {
+      try {
+        corps = JSON.stringify({ matches: await secoursMatchs(env), secours: true });
+        status = 200; duree = 600;
+      } catch (e) {
+        if (m) return new Response(m.corps, { headers: m.headers });
+      }
+    }
     const garder = status === 200 && duree > 0;
+    if (!garder && m) return new Response(m.corps, { headers: m.headers }); // dernières données connues
     if (garder) headers["cache-control"] = "public, max-age=0, s-maxage=" + duree;
     const reponse = new Response(corps, { status, headers });
     if (garder) {
