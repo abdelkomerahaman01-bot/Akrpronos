@@ -158,7 +158,7 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 </div>
 <div id="vedette"></div>
 <section id="direct"><h2 style="color:var(--lime)">● En direct</h2><div id="live"><p class="lead">Chargement…</p></div></section>
-<section id="pronos"><h2>Pronostics</h2><div class="onglets"><button type="button" data-sport="foot" aria-pressed="true">⚽ Football</button><button type="button" data-sport="basket" aria-pressed="false">🏀 Basket</button></div><div id="pbasket" hidden></div><p class="lead pfoot" style="font-size:.85rem">« Signal auto » : estimation calculée à partir des buts au classement, sans tenir compte des blessures. Aucun gain garanti.</p><div id="list"></div></section>
+<section id="pronos"><h2>Pronostics</h2><div class="onglets"><button type="button" data-sport="foot" aria-pressed="true">⚽ Football</button><button type="button" data-sport="basket" aria-pressed="false">🏀 Basket</button></div><div id="pbasket" hidden></div><p class="pfoot"><a class="part" style="background:#d4ff3f" href="#plus">⚽ Voir tous les autres championnats</a></p><div id="pautres" class="pfoot"></div><p class="lead pfoot" style="font-size:.85rem">« Signal auto » : estimation calculée à partir des buts au classement, sans tenir compte des blessures. Aucun gain garanti.</p><div id="list"></div></section>
 <section id="bientot"><h2>Demain</h2><div id="demain"></div></section>
 <section id="resultats"><h2>Résultats</h2><div id="bilan"></div><div id="results"></div></section>
 <section id="favoris"><h2>Mes favoris</h2><div id="suivies" class="favs"></div><div id="mesfavoris"></div></section>
@@ -281,6 +281,9 @@ async function charger(){
   const passes=matches.filter(m=>m.status==="FINISHED"&&prono(m)).reverse();
   const dm=matches.filter(m=>jour(m.utcDate)===jour(Date.now()+86400000));
   $("demain").innerHTML=grouper(dm)||'<p class="lead">Aucun match disponible demain.</p>';
+  const apres={};
+  matches.filter(m=>jour(m.utcDate)>jour(Date.now()+86400000)).forEach(m=>(apres[jour(m.utcDate)]??=[]).push(m));
+  $("demain").innerHTML+=Object.keys(apres).sort().map(j=>`<h2>${new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})}</h2>${grouper(apres[j])}`).join("");
   const en=matches.filter(m=>["IN_PLAY","PAUSED"].includes(m.status));
   $("live").innerHTML=grouper(en)||'<p class="lead">Aucun match en direct pour le moment.</p>';
   const limite=jour(Date.now()-6*86400000),jours={};
@@ -411,7 +414,7 @@ const sportDe={basket:"basket",plus:"foot"},donnees={};
 const texte=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const image=u=>/^https:\/\//.test(u||"")?`<img src="${texte(u)}" alt="" width="48" height="48" loading="lazy" onerror="this.style.visibility='hidden'">`:"";
 function carte(m){
- const avenir=m.etat==="NS",fini=["FT","AET","PEN","AOT"].includes(m.etat),annule=["PST","CANC","ABD","POST","SUSP"].includes(m.etat);
+ const avenir=m.etat==="NS",fini=["FT","AET","PEN","AOT","AP"].includes(m.etat),annule=["PST","CANC","ABD","POST","SUSP"].includes(m.etat);
  const heure=new Date(m.debut).toLocaleString("fr-FR",{timeZone:"Africa/Douala",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
  const etat=fini?"Terminé":annule?"Reporté / annulé":avenir||m.etat==="TBD"?heure:"En cours";
  return `<article class="card"><div class="top"><span>${texte(m.ligue)} · ${texte(m.pays)}</span><span>${etat}</span></div><div class="affiche"><div>${image(m.domLogo)}<span>${texte(m.dom)}</span></div><b>${m.sd!=null&&m.se!=null?texte(m.sd)+" - "+texte(m.se):"–"}</b><div>${image(m.extLogo)}<span>${texte(m.ext)}</span></div></div>${avenir?`<p class="rebours" data-debut="${texte(m.debut)}"></p>`:""}</article>`;
@@ -420,9 +423,9 @@ function afficher(id){
  const el=document.getElementById(id),q=el.querySelector(".chercher").value.toLowerCase(),d=donnees[id];
  if(!d)return;
  const l=d.filter(m=>[m.dom,m.ext,m.ligue,m.pays].join(" ").toLowerCase().includes(q));
- const g=new Map();
+ const g=new Map(),ouverts=new Set([...el.querySelectorAll("details[data-k][open]")].map(x=>x.dataset.k));
  for(const m of l){const k=m.ligue+" · "+m.pays;g.has(k)||g.set(k,[]);g.get(k).push(m)}
- el.querySelector(".sliste").innerHTML=[...g].map(([k,x])=>`<h3 class="champ">${texte(k)} <small>${x.length}</small></h3>${x.map(carte).join("")}`).join("")||'<p class="lead">Aucun match trouvé.</p>';
+ el.querySelector(".sliste").innerHTML=[...g].map(([k,x])=>id==="plus"?`<details data-k="p:${texte(k)}" ${q||ouverts.has("p:"+k)?"open":""}><summary class="champ" style="cursor:pointer">${texte(k)} <small>${x.length} ▾</small></summary>${x.map(carte).join("")}</details>`:`<h3 class="champ">${texte(k)} <small>${x.length}</small></h3>${x.map(carte).join("")}`).join("")||'<p class="lead">Aucun match trouvé.</p>';
 }
 async function ouvrir(){
  const id=location.hash.slice(1),s=sportDe[id];if(!s)return;
@@ -444,7 +447,7 @@ addEventListener("hashchange",ouvrir);ouvrir();
 .onglets button[aria-pressed=true]{background:var(--lime);color:var(--ink);border-color:var(--lime);font-weight:800}
 .champ{display:flex;align-items:center;gap:8px;margin:20px 0 8px;padding:8px 10px;border-left:4px solid var(--c,var(--teal));background:var(--card);border-radius:6px;text-transform:none}
 .champ img{background:#fff;border-radius:4px;padding:2px;object-fit:contain}.champ small{margin-left:auto;opacity:.7}
-main.basket #list,main.basket #bientot,main.basket .pfoot{display:none}
+main.basket #pautres,main.basket #list,main.basket #bientot,main.basket .pfoot{display:none}
 </style>
 <script>
 (()=>{
@@ -483,6 +486,40 @@ document.querySelectorAll(".onglets button").forEach(b=>b.onclick=()=>{
  document.querySelectorAll(".onglets button").forEach(x=>x.setAttribute("aria-pressed",x===b));
  if(basket)charger();
 });
+})();
+</script>
+<script>
+(()=>{
+const zone=document.getElementById("pautres");
+const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const n=v=>Number(v)||0;
+const img=u=>/^https:\/\//.test(u||"")?`<img src="${t(u)}" alt="" width="48" height="48" loading="lazy" onerror="this.style.visibility='hidden'">`:"";
+const barre=(nom,v)=>`<div class="pb"><span>${nom}</span><i><u style="width:${n(v)}%"></u></i><b>${n(v)} %</b></div>`;
+function carte(m){
+ const p=m.prono,d=t(m.dom),e=t(m.ext);
+ const signal=p.p1>=55?`Victoire ${d} (${n(p.p1)} %)`:p.p2>=55?`Victoire ${e} (${n(p.p2)} %)`:p.o25>=55?`Plus de 2,5 buts (${n(p.o25)} %)`:p.o15>=70?`Plus de 1,5 but (${n(p.o15)} %)`:"Match indécis, pas de signal";
+ const quand=new Date(m.debut).toLocaleString("fr-FR",{timeZone:"Africa/Douala",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+ return `<article class="card"><div class="top"><span>${t(m.ligue)}</span><span>${quand}</span></div><div class="affiche"><div>${img(m.domLogo)}<span>${d}</span></div><b>–</b><div>${img(m.extLogo)}<span>${e}</span></div></div><p class="rebours" data-debut="${t(m.debut)}"></p><div class="pick"><span>Signal auto</span><span><b>${signal}</b></span></div>
+<details class="an"><summary>Voir l’analyse détaillée</summary><h3>Probabilités</h3>${barre(d,p.p1)}${barre("Match nul",p.pn)}${barre(e,p.p2)}${barre("Plus de 1,5 but",p.o15)}${barre("Plus de 2,5 buts",p.o25)}${barre("Les deux marquent",p.btts)}
+<h3>Scores exacts possibles</h3><p>${p.exacts.map(x=>`${t(x[0])} (${n(x[1])} %)`).join("<br>")}</p>
+<h3>Statistiques</h3><table><tr><th></th><th>${d}</th><th>${e}</th></tr><tr><td>Forme</td><td>${t(p.dom.forme)||"—"}</td><td>${t(p.ext.forme)||"—"}</td></tr><tr><td>Classement</td><td>${n(p.dom.rang)}</td><td>${n(p.ext.rang)}</td></tr><tr><td>Points</td><td>${n(p.dom.pts)}</td><td>${n(p.ext.pts)}</td></tr><tr><td>Buts marqués / match</td><td>${n(p.dom.bp)}</td><td>${n(p.ext.bp)}</td></tr><tr><td>Buts encaissés / match</td><td>${n(p.dom.bc)}</td><td>${n(p.ext.bc)}</td></tr></table>
+<p class="mini">Estimation à partir du classement et des derniers matchs. Blessures et absences non prises en compte. Un score exact se réalise rarement. Aucun gain garanti.</p></details></article>`;
+}
+let charge=0,occupe=false;
+async function charger(){
+ if(location.hash!=="#pronos"||occupe||Date.now()-charge<900000)return;
+ occupe=true;zone.innerHTML='<p class="lead">Analyse des autres championnats…</p>';
+ try{
+  const r=await fetch("/api/autres"),d=await r.json();
+  if(!r.ok)throw 0;
+  const g=new Map();
+  for(const m of d.matches){const k=m.ligue+(m.pays?" · "+m.pays:"");g.has(k)||g.set(k,[]);g.get(k).push(m)}
+  zone.innerHTML=g.size?"<h2>Autres championnats</h2>"+[...g].map(([k,l])=>`<details><summary class="champ" style="cursor:pointer">${t(k)} <small>${l.length} ▾</small></summary>${l.sort((a,b)=>a.debut.localeCompare(b.debut)).map(carte).join("")}</details>`).join(""):'<p class="lead">Pas assez de données pour analyser d’autres championnats pour le moment.</p>';
+  charge=Date.now();
+ }catch(e){zone.innerHTML='<p class="lead">Analyse des autres championnats indisponible pour le moment.</p>'}
+ occupe=false;
+}
+addEventListener("hashchange",charger);charger();
 })();
 </script>
 </body>

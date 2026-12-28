@@ -1,5 +1,18 @@
 // Sert le site et les routes /api sur Cloudflare Workers
-import matchs from "./api/matchs.js";
+// football-data.org : 6 jours passés et les 3 prochains jours
+async function matchs(req, res) {
+  const jour = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  try {
+    const r = await fetch(`https://api.football-data.org/v4/matches?dateFrom=${jour(-6)}&dateTo=${jour(3)}`,
+      { headers: { "X-Auth-Token": process.env.FOOTBALL_API_KEY } });
+    if (!r.ok) return res.status(502).json({ erreur: r.status });
+    const data = await r.json();
+    res.setHeader("Cache-Control", "s-maxage=120");
+    res.status(200).json({ matches: data.matches });
+  } catch (e) {
+    res.status(502).json({ erreur: "service indisponible" });
+  }
+}
 import analyse from "./api/analyse.js";
 
 const routes = { "/api/matchs": matchs, "/api/analyse": analyse };
@@ -52,6 +65,7 @@ const basketApi = (env, j) => sportApi(env, `/basketball/games/date/${jourDouala
 const footApi = (env, j) => sportApi(env, `/fixtures/date/${jourDouala(j)}`, j ? 10800 : 900);
 
 // Mise au même format, quel que soit le fournisseur
+const points = v => v && typeof v === "object" ? v.total : v;
 const deApiSports = (x, s) => {
   const foot = s === "foot";
   return {
@@ -61,8 +75,8 @@ const deApiSports = (x, s) => {
     pays: (foot ? x.league.country : x.country?.name) || "",
     dom: x.teams.home.name, domLogo: x.teams.home.logo,
     ext: x.teams.away.name, extLogo: x.teams.away.logo,
-    sd: foot ? x.goals.home : x.scores.home.total,
-    se: foot ? x.goals.away : x.scores.away.total
+    sd: foot ? x.goals.home : points(x.scores?.home),
+    se: foot ? x.goals.away : points(x.scores?.away)
   };
 };
 const utc = d => d && !/(Z|[+-]\d\d:?\d\d)$/.test(d) ? d.replace(" ", "T") + "Z" : d;
@@ -85,17 +99,17 @@ async function sports(url, env) {
   const cle = s + j, m = memoire[cle];
   if (m && Date.now() < m.fin) return Response.json(m.data);
   try {
-    const liste = await relais(
+    const essais = [
       async () => (await apiSports(env, s, j))
         .filter(x => s !== "foot" || !dejaCouverts.includes(x.league.id))
         .map(x => deApiSports(x, s)),
-      async () => s === "foot"
-        ? (await footApi(env, j)).map(footDeSportApi)
-        : (await basketApi(env, j)).map(basketDeSportApi)
-    );
+    ];
+    if (s === "foot") essais.push(async () => (await footApi(env, j)).map(footDeSportApi));
+    if (s === "basket") essais.push(async () => (await basketApi(env, j)).map(basketDeSportApi));
+    const liste = await relais(...essais);
     const rang = x => x.pays === "Cameroon" ? 0 : x.pays === "World" ? 1 : /NBA|Euroleague/i.test(x.ligue) ? 2 : 3;
     liste.sort((a, b) => rang(a) - rang(b) || String(a.debut).localeCompare(String(b.debut)));
-    const data = { matches: liste.slice(0, 150) };
+    const data = { matches: liste.slice(0, 1000) };
     memoire[cle] = { data, fin: Date.now() + (j ? 21600 : 1800) * 1000 };
     return Response.json(data);
   } catch (e) {
@@ -185,11 +199,78 @@ async function basket(env) {
   }
 }
 
+// ---------- Analyse automatique des autres championnats (classements SportAPI) ----------
+const principaux = /^(england (premier league|championship)|spain (la ?liga|primera division)|italy serie a|germany bundesliga|france ligue 1|netherlands eredivisie|portugal (primeira liga|liga portugal)|brazil (serie a|brasileir.*)|.*(uefa )?champions league)$/i;
+
+function analyserAutre(dom, ext) {
+  if (!dom || !ext || dom.played < 5 || ext.played < 5) return null;
+  const moyenne = (l, f) => l.reduce((s, x) => s + f(x), 0) / l.length;
+  const equipe = (r, chezElle) => {
+    const forme = (r.form || []).filter(x => x.home_score != null && x.away_score != null)
+      .map(x => ({ dom: !!x.is_home, bp: x.is_home ? x.home_score : x.away_score, bc: x.is_home ? x.away_score : x.home_score }));
+    const lieu = forme.filter(x => x.dom === chezElle);
+    const bp = r.goals_for / r.played, bc = r.goals_against / r.played;
+    return {
+      attaque: lieu.length >= 3 ? 0.6 * bp + 0.4 * moyenne(lieu, x => x.bp) : bp,
+      defense: lieu.length >= 3 ? 0.6 * bc + 0.4 * moyenne(lieu, x => x.bc) : bc,
+      stats: { rang: r.position, pts: r.points, bp: +bp.toFixed(1), bc: +bc.toFixed(1),
+        forme: forme.slice(-6).map(x => x.bp > x.bc ? "V" : x.bp < x.bc ? "D" : "N").join(" ") }
+    };
+  };
+  const d = equipe(dom, true), e = equipe(ext, false);
+  const lh = (d.attaque + e.defense) / 2 * 1.1, la = (e.attaque + d.defense) / 2 * 0.9; // avantage du terrain
+  if (!(lh >= 0 && la >= 0)) return null;
+  const poisson = l => { const p = [Math.exp(-l)]; for (let k = 1; k <= 8; k++) p[k] = p[k - 1] * l / k; return p; };
+  const h = poisson(lh), a = poisson(la), t = { "1": 0, N: 0, "2": 0, o15: 0, o25: 0, btts: 0 }, scores = [];
+  let total = 0;
+  h.forEach((ph, i) => a.forEach((pa, j) => {
+    const p = ph * pa;
+    total += p;
+    t[i > j ? "1" : i < j ? "2" : "N"] += p;
+    if (i + j > 1) t.o15 += p;
+    if (i + j > 2) t.o25 += p;
+    if (i && j) t.btts += p;
+    scores.push([i + " - " + j, p]);
+  }));
+  const pc = v => Math.round(v / total * 100);
+  return { p1: pc(t["1"]), pn: pc(t.N), p2: pc(t["2"]), o15: pc(t.o15), o25: pc(t.o25), btts: pc(t.btts),
+    exacts: scores.sort((x, y) => y[1] - x[1]).slice(0, 3).map(([s, p]) => [s, pc(p)]), dom: d.stats, ext: e.stats };
+}
+
+async function autres(env) {
+  try {
+    const lots = await Promise.all([0, 1].map(j => footApi(env, j)));
+    const avenir = lots.flat().filter(x => x.status === "Scheduled" && new Date(utc(x.kickoff_utc)) > Date.now()
+      && !principaux.test(`${x.league_geo || ""} ${x.league_name}`.trim()));
+    const compte = new Map();
+    for (const x of avenir) compte.set(x.league_id, (compte.get(x.league_id) || 0) + 1);
+    // 15 championnats les plus fournis, pour ménager le quota
+    const ids = [...compte].sort((a, b) => b[1] - a[1]).slice(0, 15).map(x => x[0]);
+    const tables = {};
+    await Promise.all(ids.map(async id => {
+      try { tables[id] = await sportApi(env, `/standings/${encodeURIComponent(id)}`, 43200); } catch (e) {}
+    }));
+    const trouver = (table, id, nom) => table.find(r => r.team?.id === id) || table.find(r => r.team?.name === nom);
+    const matches = [];
+    for (const x of avenir) {
+      const table = tables[x.league_id];
+      if (!table) continue;
+      const prono = analyserAutre(trouver(table, x.home_id, x.home_team), trouver(table, x.away_id, x.away_team));
+      if (prono) matches.push({ debut: utc(x.kickoff_utc), ligue: x.league_name, pays: x.league_geo || "",
+        dom: x.home_team, domLogo: x.home_logo, ext: x.away_team, extLogo: x.away_logo, prono });
+    }
+    return Response.json({ matches: matches.slice(0, 120) });
+  } catch (e) {
+    return Response.json({ erreur: e.message }, { status: 502 });
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), chemin = url.pathname;
     if (chemin === "/api/sports") return sports(url, env);
     if (chemin === "/api/basket") return basket(env);
+    if (chemin === "/api/autres") return autres(env);
     const handler = routes[chemin];
     if (!handler) return env.ASSETS.fetch(request);
 
