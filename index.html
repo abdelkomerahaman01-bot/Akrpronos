@@ -164,11 +164,18 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 <section id="favoris"><h2>Mes favoris</h2><div id="suivies" class="favs"></div><div id="mesfavoris"></div></section>
 <section id="semaine"><h2>7 derniers jours</h2><div id="week"></div></section>
 <section id="methode"><h2>Notre méthode</h2>
-<p class="lead">Chaque analyse suit 6 étapes : forme récente, face-à-face, statistiques, contexte, effectif, puis probabilités et value.</p>
-<h3>Construire un ticket</h3>
-<p>Calculez la value : (probabilité × cote) − 1. Au-dessus de zéro, elle est positive. Limitez un combiné à 3 ou 4 sélections indépendantes.</p>
-<h3>Gérer son argent</h3>
-<p>Ne misez jamais plus de 1 à 3 % de votre budget de jeu sur un ticket, et notez chaque pari. Parier comporte un risque de perte.</p>
+<p class="lead">On n’essaie pas de deviner un vainqueur à l’instinct : on estime la probabilité d’un scénario, puis on la compare à la cote.</p>
+<h3>1. Statistiques</h3>
+<p>Forme des 5 à 10 derniers matchs, à domicile et à l’extérieur. Moyenne de buts marqués et encaissés. Les xG, s’ils sont trouvés ailleurs, mesurent la qualité des occasions.</p>
+<h3>2. Contexte</h3>
+<p>Blessés et suspendus, enjeu du match (titre, maintien), fatigue et calendrier.</p>
+<h3>3. Tactique et historique</h3>
+<p>Style de jeu (possession ou contre-attaque) et face-à-face des 2 ou 3 dernières saisons.</p>
+<h3>4. Value bet</h3>
+<p>Probabilité de la cote = 100 ÷ cote. Exemple : cote 1,80 = 55,5 %. Si votre estimation est 60 %, il y a une value. Si elle est plus basse, évitez le match.</p>
+<h3>5. Gestion du budget</h3>
+<p>N’utilisez que de l’argent de loisir. Misez une petite part fixe, de 1 à 5 % de ce budget par pari. Préférez les paris simples aux longs combinés.</p>
+<p class="mini">Les xG, les absences et la tactique ne sont pas fournis par nos données : vérifiez-les avant le match. Un carton rouge, un penalty ou une blessure peuvent tout changer. Parier comporte un risque de perte.</p>
 </section>
 <div id="sports" class="card" style="margin-top:22px"><p class="teams" style="margin:0">Autres matchs</p><a class="part" style="background:#ff9a4d" href="#basket">🏀 Basket</a><a class="part" style="background:#d4ff3f" href="#plus">⚽ Plus de football</a></div>
 <section id="basket"><h2>Basket</h2><input class="chercher" type="search" aria-label="Chercher une équipe ou un championnat" placeholder="Chercher une équipe ou un pays"><div class="sliste"></div></section>
@@ -196,7 +203,7 @@ const nom=t=>t.shortName||t.name||"À confirmer";
 let pronos=[],auto={};
 const ouvertes=new Set(),cotes={};
 document.addEventListener("toggle",e=>{const k=e.target.dataset?.k;if(k)e.target.open?ouvertes.add(k):ouvertes.delete(k)},true);
-const valeur=(p,c)=>{const v=p/100*Number(String(c).replace(",","."))-1;return !(Number(String(c).replace(",","."))>1)?"":v>0?`Value positive selon le modèle : +${Math.round(v*100)} %`:`Pas de value : ${Math.round(v*100)} %`};
+const valeur=(p,c)=>{const k=Number(String(c).replace(",","."));if(!(k>1))return "";const q=(100/k).toFixed(1).replace(".",",");return `Cote = ${q} % · Modèle = ${p} %. ${p>100/k?"✅ Value : pari intéressant selon le modèle.":"❌ Pas de value : mieux vaut éviter."}`};
 document.addEventListener("input",e=>{const i=e.target;if(!i.dataset.cote)return;cotes[i.dataset.cote]=i.value;i.closest("details").querySelector("output").textContent=valeur(i.dataset.p,i.value)});
 function analyse(m,a){
  const n=v=>Number(v)||0,d=esc(nom(m.homeTeam)),e=esc(nom(m.awayTeam)),x=a.dom||{},y=a.ext||{},f=v=>String(n(v)).replace(".",",");
@@ -219,8 +226,8 @@ ${a.plus?`<h3>Autres analyses</h3>${barre("1X : "+d+" ou nul",a.plus.c1x)}${barr
 <p class="mini">V = victoire, N = nul, D = défaite. Le match le plus récent est à droite.</p>
 <h3>2. Face-à-face</h3><p>${h2h}</p>
 <h3>3. Statistiques</h3>${table([["Buts marqués / match",f(x.bp),f(y.bp)],["Buts encaissés / match",f(x.bc),f(y.bc)],["Buts en 1re période",f(x.mt),f(y.mt)],["Buts attendus (modèle)",f(a.xd),f(a.xe)]])}
-<h3>4. Contexte</h3>${table([["Classement",n(x.rang)+(n(x.rang)===1?"er":"e"),n(y.rang)+(n(y.rang)===1?"er":"e")],["Points",n(x.pts),n(y.pts)],["Jours depuis le dernier match",n(x.repos),n(y.repos)]])}
-<h3>5. Effectif</h3><p>Blessures, suspensions et compositions : non disponibles ici. Vérifiez-les avant le match.</p>
+<h3>4. Contexte</h3>${table([["Classement",n(x.rang)+(n(x.rang)===1?"er":"e"),n(y.rang)+(n(y.rang)===1?"er":"e")],["Points",n(x.pts),n(y.pts)],["Jours depuis le dernier match",n(x.repos),n(y.repos)],["Fatigue",n(x.repos)<=3?"Calendrier chargé":"Reposé",n(y.repos)<=3?"Calendrier chargé":"Reposé"],["Enjeu",n(x.rang)<=4?"Haut de tableau":"À vérifier",n(y.rang)<=4?"Haut de tableau":"À vérifier"]])}
+<h3>5. Effectif et tactique</h3><p>Blessures, suspensions, compositions et style de jeu : non disponibles ici. Vérifiez-les avant le match.</p>
 <h3>6. Probabilités et value</h3>${barre(d,a.p1)}${barre("Match nul",a.pn)}${barre(e,a.p2)}${barre("Plus de 1,5 but",a.o15)}${barre("Plus de 2,5 buts",a.o25)}
 ${a.signal?`<label class="cote">Cote proposée pour « ${esc(LABEL[a.signal])} »<input inputmode="decimal" data-cote="${n(m.id)}" data-p="${n(a.p)}" value="${esc(cotes[m.id]||"")}" placeholder="ex. 1,80"></label><output>${valeur(a.p,cotes[m.id]||"")}</output>`:""}
 <h3>Conclusion</h3><p>${lecture} ${profil} ${a.signal?"Signal retenu : "+esc(LABEL[a.signal])+".":"Aucun signal retenu : match trop indécis."}</p>
