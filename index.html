@@ -58,7 +58,7 @@ footer{border-top:1px solid var(--line);margin-top:36px;padding-block:18px 24px;
 <button id="code" aria-label="Copier le code promo 1xBet 1AKR">Code promo 1xBet
 1AKR ⧉</button>
 <button id="burger" aria-label="Menu" aria-expanded="false">☰</button></div>
-<nav id="menu" hidden><a href="#direct">En direct</a><a href="#pronos">Pronostics</a><a href="#resultats">Résultats</a><a href="#methode">Notre méthode</a></nav>
+<nav id="menu" hidden><a href="#direct">En direct</a><a href="#pronos">Pronostics</a><a href="#resultats">Résultats</a><a href="#semaine">7 derniers jours</a><a href="#methode">Notre méthode</a></nav>
 </div></header>
 <main class="wrap">
 <div class="eyebrow"><span>Signal football</span><span id="date"></span></div>
@@ -73,8 +73,9 @@ footer{border-top:1px solid var(--line);margin-top:36px;padding-block:18px 24px;
 </div>
 <div id="vedette"></div>
 <section id="direct"><h2 style="color:var(--lime)">● En direct</h2><div id="live"><p class="lead">Chargement…</p></div></section>
-<section id="pronos"><h2>Pronostics</h2><div id="list"></div><h2>Demain</h2><div id="demain"></div></section>
+<section id="pronos"><h2>Pronostics</h2><p class="lead" style="font-size:.85rem">« Signal auto » : estimation calculée à partir des buts au classement, sans tenir compte des blessures. Aucun gain garanti.</p><div id="list"></div><h2>Demain</h2><div id="demain"></div></section>
 <section id="resultats"><h2>Résultats</h2><div id="results"></div></section>
+<section id="semaine"><h2>7 derniers jours</h2><div id="week"></div></section>
 <section id="methode"><h2>Notre méthode</h2>
 <p class="lead">Pour chaque match, on regarde la forme récente, les absences et les confrontations passées, puis on retient un seul signal. Un signal reste un avis, jamais une garantie.</p></section>
 <footer>Réservé aux plus de 18 ans. Si vous pariez, ne misez que ce que vous pouvez perdre et faites une pause si le jeu devient un problème. Données football : football-data.org. Heures du Cameroun.</footer>
@@ -89,16 +90,16 @@ const LABEL={"1":"Victoire domicile","N":"Match nul","2":"Victoire extérieur","
 const gagne=(p,h,a)=>({"1":h>a,"N":h===a,"2":a>h,"+1.5":h+a>1,"+2.5":h+a>2})[p];
 const score=m=>m.score.regularTime||m.score.fullTime;
 const nom=t=>t.shortName||t.name||"À confirmer";
-let pronos=[];
+let pronos=[],auto={};
 const prono=m=>pronos.find(p=>p.date===jour(m.utcDate)&&[m.homeTeam.name,m.homeTeam.shortName].some(n=>(n||"").toLowerCase()===String(p.domicile).toLowerCase()));
 function carte(m){
- const p=prono(m),s=score(m),fini=m.status==="FINISHED";
+ const s=score(m),a=["TIMED","SCHEDULED"].includes(m.status)?auto[m.id]:null,p=prono(m),fini=m.status==="FINISHED";
  const live=["IN_PLAY","PAUSED"].includes(m.status);
  const etat=fini?"Terminé":live?"En direct":["POSTPONED","CANCELLED","SUSPENDED"].includes(m.status)?"Reporté":heure(m.utcDate);
  const mid=(fini||live)&&s.home!=null?`${s.home} - ${s.away}`:"–";
  let res="";
  if(p&&fini&&gagne(p.signal,s.home,s.away)!==undefined){const g=gagne(p.signal,s.home,s.away);res=` <span class="${g?"ok":"ko"}">${g?"Gagné":"Perdu"}</span>`}
- return `<article class="card"><div class="top"><span>${esc(m.competition.name)}</span><span>${etat}</span></div><p class="teams">${esc(nom(m.homeTeam))} ${mid} ${esc(nom(m.awayTeam))}</p><div class="pick"><span>Signal</span><span><b>${p?esc(LABEL[p.signal]||p.signal):"À venir"}</b>${res}</span></div></article>`;
+ return `<article class="card"><div class="top"><span>${esc(m.competition.name)}</span><span>${etat}</span></div><p class="teams">${esc(nom(m.homeTeam))} ${mid} ${esc(nom(m.awayTeam))}</p><div class="pick"><span>${!p&&a?"Signal auto":"Signal"}</span><span><b>${p?esc(LABEL[p.signal]||p.signal):a?`${esc(LABEL[a.signal])} · ${Number(a.p)} %`:"—"}</b>${res}</span></div></article>`;
 }
 async function charger(){
  try{
@@ -106,6 +107,7 @@ async function charger(){
   if(!r.ok)throw 0;
   const {matches}=await r.json();
   pronos=p.ok?await p.json():[];
+  try{const x=await fetch("/api/analyse");if(x.ok)auto=(await x.json()).pronos}catch(e){}
   const auj=jour(Date.now());
   const du=matches.filter(m=>jour(m.utcDate)===auj);
   const passes=matches.filter(m=>m.status==="FINISHED"&&prono(m)).reverse();
@@ -113,7 +115,11 @@ async function charger(){
   $("demain").innerHTML=dm.map(carte).join("")||'<p class="lead">Aucun match disponible demain.</p>';
   const en=matches.filter(m=>["IN_PLAY","PAUSED"].includes(m.status));
   $("live").innerHTML=en.map(carte).join("")||'<p class="lead">Aucun match en direct pour le moment.</p>';
-  const v=du.find(prono);
+  const limite=jour(Date.now()-6*86400000),jours={};
+  matches.filter(m=>m.status==="FINISHED"&&jour(m.utcDate)>=limite).reverse().forEach(m=>(jours[jour(m.utcDate)]??=[]).push(m));
+  const ouverts=new Set([...document.querySelectorAll("#week details[open]")].map(d=>d.dataset.j));
+  $("week").innerHTML=Object.keys(jours).sort().reverse().map(j=>`<details data-j="${j}" ${ouverts.has(j)?"open":""}><summary class="card" style="cursor:pointer;font-weight:700;text-transform:capitalize">${new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})} · ${jours[j].length} match(s)</summary>${jours[j].map(carte).join("")}</details>`).join("")||'<p class="lead">Aucun match terminé sur cette période.</p>';
+  const v=du.find(prono)||du.find(m=>auto[m.id]&&["TIMED","SCHEDULED"].includes(m.status));
   $("vedette").innerHTML=v?"<h2>Match du jour</h2>"+carte(v):"";
   $("list").innerHTML=du.map(carte).join("")||'<p class="lead">Aucun match disponible aujourd’hui.</p>';
   $("results").innerHTML=passes.map(carte).join("")||'<p class="lead">Pas encore de résultats.</p>';
