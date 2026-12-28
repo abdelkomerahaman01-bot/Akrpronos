@@ -87,7 +87,7 @@ details summary.card{margin-bottom:10px}
 <nav id="menu" hidden><a href="#direct">En direct</a><a href="#pronos">Pronostics</a><a href="#resultats">Résultats</a><a href="#semaine">7 derniers jours</a><a href="#methode">Notre méthode</a></nav>
 </div></header>
 <main class="wrap">
-<div class="eyebrow"><span>Signal football</span><span id="date"></span></div>
+<div class="eyebrow"><span>Signal football</span><span id="date"></span><span id="horloge" style="color:var(--lime);font-variant-numeric:tabular-nums"></span></div>
 <h1>Lire le match. <em>Jouer le signal.</em></h1>
 <p class="lead">Les pronostics football qui vont à l’essentiel. Une lecture claire, des signaux précis, avant le coup d’envoi.</p>
 <div class="cta"><a class="main" href="#pronos">Voir les pronostics ↗</a><a href="#methode">Notre méthode ↗</a></div>
@@ -211,6 +211,14 @@ addEventListener("appinstalled",()=>box.hidden=true);
 oui.onclick=async()=>{if(!invite)return;box.hidden=true;await invite.prompt();invite=null};
 document.getElementById("inon").onclick=()=>box.hidden=true;
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)){document.getElementById("itexte").textContent="Pour installer : touchez Partager, puis « Sur l’écran d’accueil ».";oui.hidden=true;box.hidden=false}
+})();
+</script>
+<script>
+(()=>{
+const tick=()=>{const d=new Date();
+document.getElementById("date").textContent=d.toLocaleDateString("fr-FR",{timeZone:"Africa/Douala",day:"numeric",month:"short",year:"numeric"});
+document.getElementById("horloge").textContent=d.toLocaleTimeString("fr-FR",{timeZone:"Africa/Douala",hour:"2-digit",minute:"2-digit",second:"2-digit"})};
+tick();setInterval(tick,1000);
 })();
 </script>
 </body>
