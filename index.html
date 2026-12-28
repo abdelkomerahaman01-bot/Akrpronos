@@ -85,6 +85,15 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 </style>
 <style>.eyebrow{letter-spacing:.08em;gap:8px}.eyebrow span:first-child{flex-basis:100%}</style>
 <style>.cote{display:block;font-size:.85rem;margin-top:12px}.cote input{display:block;width:100%;margin-top:6px;padding:10px;font:600 1rem var(--body);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px}.an output{display:block;margin-top:8px;font-weight:700}</style>
+<style>
+header .orbite{position:relative;padding:8px 6px;margin-right:auto}
+.ox{position:absolute;inset:0;pointer-events:none;letter-spacing:0}
+.oy{position:absolute;left:0;top:0;font-size:15px;line-height:1;margin:-7px 0 0 -7px;animation:ox 1.6s cubic-bezier(.37,0,.63,1) infinite alternate,oy 1.6s cubic-bezier(.37,0,.63,1) -.8s infinite alternate,rot 1s linear infinite}
+@keyframes ox{from{left:0}to{left:100%}}
+@keyframes oy{from{top:0}to{top:100%}}
+@keyframes rot{to{rotate:360deg}}
+@media (prefers-reduced-motion:reduce){.oy{animation:none}}
+</style>
 </head>
 <body>
 <div id="top"></div><div id="charge"></div>
@@ -92,7 +101,7 @@ body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 <div class="logo" style="margin:0;font-size:2.8rem"><b>AKR</b>PRONOS</div>
 <button id="entrer" style="background:var(--teal);color:var(--ink);border:0;padding:14px 40px;font-size:1.1rem">Entrer</button></div>
 <header><div class="wrap">
-<div class="bar"><div class="logo"><b>AKR</b>PRONOS</div>
+<div class="bar"><div class="logo orbite"><b>AKR</b>PRONOS<span class="ox" aria-hidden="true"><span class="oy">⚽</span></span></div>
 <button id="code" aria-label="Copier le code promo 1xBet 1AKR">Code promo 1xBet
 1AKR ⧉</button>
 <button id="burger" aria-label="Menu" aria-expanded="false">☰</button></div>
