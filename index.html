@@ -162,7 +162,7 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 <section id="direct"><h2 style="color:var(--lime)">● En direct</h2><div id="live"><p class="lead">Chargement…</p></div><div id="plive"></div></section>
 <section id="pronos"><h2>Pronostics</h2><div class="onglets"><button type="button" data-sport="foot" aria-pressed="true">⚽ Football</button><button type="button" data-sport="basket" aria-pressed="false">🏀 Basket</button></div><div id="jours" role="group" aria-label="Choisir le jour"></div><h3 id="titre-jour"></h3><div id="pbasket" hidden></div><p class="lead pfoot" style="font-size:.85rem">« Signal auto » : estimation calculée à partir des buts au classement, sans tenir compte des blessures. Aucun gain garanti.</p><div id="list"></div><p class="pfoot"><a class="part" style="background:#d4ff3f" href="#plus">⚽ Voir tous les autres championnats</a></p><div id="pautres" class="pfoot"></div></section>
 <section id="bientot"><h2>Demain</h2><div id="demain"></div></section>
-<section id="resultats"><h2>Résultats</h2><div id="bilan"></div><div id="results"></div></section>
+<section id="resultats"><h2>Résultats</h2><div id="eval"></div><div id="bilan"></div><div id="results"></div></section>
 <section id="favoris"><h2>Mes favoris</h2><div id="suivies" class="favs"></div><div id="mesfavoris"></div></section>
 <section id="semaine"><h2>7 derniers jours</h2><div id="week"></div></section>
 <section id="methode"><h2>Notre méthode</h2>
@@ -192,6 +192,70 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 <span id="pubcode" style="position:absolute;left:49%;width:30%;top:50%;transform:translateY(-50%);background:var(--lime);color:var(--ink);border-radius:4px;padding:2px 0;font:800 clamp(.7rem,3.4vw,1.4rem) var(--disp);white-space:nowrap">CODE 1AKR</span></button>
 Réservé aux plus de 18 ans seulement.<br><b>Créé par <span style="color:#ff7a1a;font-size:1.15rem">Ąbðęl ąkř</span></b></footer>
 </main>
+<script>
+(()=>{
+const TZ="Africa/Douala",jour=d=>new Intl.DateTimeFormat("en-CA",{timeZone:TZ}).format(new Date(d));
+let carnet={};
+try{carnet=JSON.parse(localStorage.getItem("carnet"))||{}}catch(e){}
+const sauver=()=>{
+ const limite=Date.now()-8*86400000;
+ for(const k in carnet)if(new Date(carnet[k].debut)<limite)delete carnet[k];
+ try{localStorage.setItem("carnet",JSON.stringify(carnet))}catch(e){}
+};
+// Un pronostic n'est noté qu'AVANT le coup d'envoi
+window.noter=(k,x)=>{if(new Date(x.debut)>Date.now()){carnet[k]=x;sauver()}};
+window.finir=(k,h,a)=>{const x=carnet[k];if(x&&new Date(x.debut)<Date.now()){x.score=[Number(h),Number(a)];sauver()}};
+const cleAutre=m=>"a|"+m.dom+"|"+m.ext+"|"+jour(m.debut),cleBasket=m=>"b|"+m.dom+"|"+m.ext+"|"+jour(m.debut);
+window.noterAutre=m=>{
+ const p=m.prono,k=cleAutre(m);
+ if(!p){if(m.sd!=null)window.finir(k,m.sd,m.se);return}
+ const pari=p.p1>=55?"1":p.p2>=55?"2":p.o25>=55?"+2.5":p.o15>=70?"+1.5":null;
+ if(pari)window.noter(k,{dom:m.dom,ext:m.ext,ligue:m.ligue,debut:m.debut,pari});
+};
+window.noterBasket=m=>{
+ const p=m.prono,k=cleBasket(m),debut=new Date(m.debut);
+ if(p&&Math.max(p.p1,p.p2)>=65)window.noter(k,{dom:m.dom,ext:m.ext,ligue:m.ligue,debut:m.debut,pari:p.p1>p.p2?"1":"2",sport:"b"});
+ // 4 heures après le début, hors direct : le match est considéré comme terminé
+ if(!m.direct&&Date.now()-debut>4*3600000&&m.sd!=null&&m.se!=null&&m.sd!==m.se)window.finir(k,m.sd,m.se);
+};
+const reussi=x=>{const [h,a]=x.score;return({"1":h>a,"N":h===a,"2":a>h,"+1.5":h+a>1,"+2.5":h+a>2})[x.pari]};
+const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const libelle=x=>({"1":"Victoire "+x.dom,"2":"Victoire "+x.ext,"N":"Match nul","+1.5":"Plus de 1,5 but","+2.5":"Plus de 2,5 buts"})[x.pari]||x.pari;
+const bilan=(titre,l)=>{const f=l.filter(x=>x.score),g=f.filter(reussi).length;
+ return `<h3>${titre}</h3><div class="bil"><div><b>${g}</b>Gagnés</div><div><b>${f.length-g}</b>Perdus</div><div><b>${l.length-f.length}</b>En attente</div><div><b>${f.length?Math.round(g*100/f.length)+" %":"—"}</b>Réussite</div></div>`};
+window.voirEval=()=>{
+ const zone=document.getElementById("eval");if(!zone)return;
+ const l=Object.values(carnet).sort((a,b)=>b.debut.localeCompare(a.debut)),auj=jour(Date.now());
+ const ouverts=new Set([...zone.querySelectorAll("details[open]")].map(d=>d.dataset.j)),jours={};
+ l.filter(x=>jour(x.debut)<=auj).forEach(x=>(jours[jour(x.debut)]??=[]).push(x));
+ const ligne=x=>{const etat=x.score?(reussi(x)?'<span class="ok">✅ Gagné</span>':'<span class="ko">❌ Perdu</span>'):"⏳ En attente";
+  return `<article class="card"><div class="top"><span>${x.sport==="b"?"🏀":"⚽"} ${t(x.ligue)}</span><span>${etat}</span></div><p class="duel"><b>${t(x.dom)}</b> ${x.score?x.score[0]+" - "+x.score[1]:"–"} <b>${t(x.ext)}</b></p><p class="mini">Pronostic : ${t(libelle(x))}</p></article>`};
+ zone.innerHTML=`<button type="button" id="evaluer">🔄 Évaluer les pronostics</button>`+bilan("Aujourd’hui",jours[auj]||[])+bilan("7 derniers jours",l.filter(x=>jour(x.debut)<=auj))+
+  (Object.keys(jours).sort().reverse().map(j=>`<details data-j="${j}" ${j===auj||ouverts.has(j)?"open":""}><summary class="champ">${new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})} <small>${jours[j].length} ▾</small></summary>${jours[j].map(ligne).join("")}</details>`).join("")||'<p class="lead">Aucun pronostic noté pour le moment. Ils sont notés automatiquement avant les matchs.</p>')+
+  '<p class="mini">Seuls les pronostics vus sur ce téléphone avant le match sont comptés. Ceux des autres championnats sont évalués le lendemain.</p>';
+};
+let occupe=false;
+async function evaluer(){
+ if(occupe)return;occupe=true;
+ const b=document.getElementById("evaluer");if(b)b.textContent="Évaluation…";
+ try{
+  if(window.recharger)await window.recharger();
+  const n=x=>Math.round((Date.parse(jour(x))-Date.parse(jour(Date.now())))/86400000);
+  const attente=Object.entries(carnet).filter(([k,x])=>!x.score&&new Date(x.debut)<Date.now());
+  const voulus=new Set();
+  for(const [k,x] of attente){const d=n(x.debut);if(d<-7)continue;if(k[0]==="a"&&d<0)voulus.add("autres?d="+d);if(k[0]==="b")voulus.add("basket?d="+d)}
+  for(const v of voulus){
+   try{const r=await fetch("/api/"+v);if(!r.ok)continue;(await r.json()).matches.forEach(m=>v[0]==="a"?window.noterAutre(m):window.noterBasket(m))}catch(e){}
+  }
+ }finally{occupe=false;window.voirEval()}
+}
+document.addEventListener("click",e=>{if(e.target.id==="evaluer")evaluer()});
+addEventListener("hashchange",()=>{if(location.hash==="#resultats")evaluer()});
+addEventListener("load",()=>{window.voirEval();if(location.hash==="#resultats")evaluer()});
+sauver();
+})();
+</script>
+<style>#eval .bil{grid-template-columns:repeat(4,minmax(0,1fr))}#eval .bil div{padding:10px 2px;font-size:.72rem}#eval .bil b{font-size:1.4rem;white-space:nowrap}#eval .duel{margin:8px 0;text-align:center}#eval summary{cursor:pointer}#evaluer{width:100%}</style>
 <script>
 const $=id=>document.getElementById(id);
 const TZ="Africa/Douala";
@@ -291,6 +355,7 @@ window.voirJour=()=>{const l=tous.filter(m=>jour(m.utcDate)===dateJour(window.jo
  choisir(0);
  addEventListener("hashchange",()=>{if(location.hash==="#pronos")choisir(window.jourSel)});
 })();
+window.recharger=()=>charger();
 async function charger(){
  try{
   const [r,p]=await Promise.all([fetch("/api/matchs"),fetch("/pronos.json",{cache:"no-store"})]);
@@ -313,9 +378,17 @@ async function charger(){
   const ouverts=new Set([...document.querySelectorAll("#week details[open]")].map(d=>d.dataset.j));
   $("week").innerHTML=Object.keys(jours).sort().reverse().map(j=>`<details data-j="${j}" ${ouverts.has(j)?"open":""}><summary class="card" style="cursor:pointer;font-weight:700">${new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})} · ${jours[j].length} match(s)</summary>${grouper(jours[j])}</details>`).join("")||'<p class="lead">Aucun match terminé sur cette période.</p>';
   tous=matches;voirFavoris();
+  for(const m of matches){
+   const s=score(m),manuel=prono(m),pari=manuel?manuel.signal:auto[m.id]?.signal;
+   const cle="f|"+m.id;
+   if(["TIMED","SCHEDULED"].includes(m.status)&&pari)window.noter(cle,{dom:nom(m.homeTeam),ext:nom(m.awayTeam),ligue:m.competition.name,debut:m.utcDate,pari});
+   if(m.status==="FINISHED"&&s.home!=null)window.finir(cle,s.home,s.away);
+  }
+  window.voirEval();
   const notes=passes.map(m=>gagne(prono(m).signal,score(m).home,score(m).away)).filter(g=>g!==undefined);
   const g=notes.filter(Boolean).length;
-  $("bilan").innerHTML=`<div class="bil"><div><b>${g}</b>Gagnés</div><div><b>${notes.length-g}</b>Perdus</div><div><b>${notes.length?Math.round(g*100/notes.length)+" %":"—"}</b>Réussite</div></div><p class="lead" style="font-size:.85rem">Vos pronostics des 7 derniers jours, gagnés et perdus. Les signaux automatiques ne sont pas comptés.</p>`;
+  $("bilan").hidden=$("results").hidden=!passes.length;
+  $("bilan").innerHTML=`<h3>Vos pronostics manuels</h3><div class="bil"><div><b>${g}</b>Gagnés</div><div><b>${notes.length-g}</b>Perdus</div><div><b>${notes.length?Math.round(g*100/notes.length)+" %":"—"}</b>Réussite</div></div><p class="lead" style="font-size:.85rem">Vos pronostics des 7 derniers jours, gagnés et perdus. Les signaux automatiques ne sont pas comptés.</p>`;
   const v=du.find(prono)||du.find(m=>auto[m.id]?.signal&&["TIMED","SCHEDULED"].includes(m.status));
   $("vedette").innerHTML=v?"<h2>Match du jour</h2>"+carte(v):"";
   window.voirJour();
@@ -500,6 +573,7 @@ async function charger(){
  try{
   const r=await fetch("/api/basket?d="+j),d=await r.json();
   if(!r.ok)throw new Error(d.erreur);
+  d.matches.forEach(m=>window.noterBasket(m));window.voirEval();
   const html=grouper(d.matches)||'<p class="lead">Aucun match de basket ce jour-là.</p>';
   garde[j]={t:Date.now(),html};
   if(j===window.jourSel)zone.innerHTML=html;
@@ -541,6 +615,7 @@ async function charger(){
  try{
   const r=await fetch("/api/autres?d="+j),d=await r.json();
   if(!r.ok)throw 0;
+  d.matches.forEach(m=>window.noterAutre(m));window.voirEval();
   const g=new Map();
   for(const m of d.matches){const k=m.ligue+(m.pays?" · "+m.pays:"");g.has(k)||g.set(k,[]);g.get(k).push(m)}
   const html=g.size?"<h2>Autres championnats</h2>"+[...g].map(([k,l])=>`<details><summary class="champ" style="cursor:pointer">${t(k)} <small>${l.length} ▾</small></summary>${l.sort((a,b)=>a.debut.localeCompare(b.debut)).map(carte).join("")}</details>`).join(""):'<p class="lead">Aucun autre championnat à afficher pour ce jour.</p>';
