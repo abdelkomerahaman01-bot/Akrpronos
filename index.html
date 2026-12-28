@@ -23,7 +23,7 @@ header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);bor
 .logo b{background:var(--teal);color:var(--ink);letter-spacing:-.02em;padding:0 7px;transform:skewX(-8deg)}
 button{font:700 .9rem var(--body);color:var(--fg);background:none;border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer}
 button:focus-visible,a:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
-#code{color:var(--teal)}
+#code{color:var(--teal);white-space:pre-line;font-size:.7rem;line-height:1.35;padding:6px 8px;text-align:center}
 #burger{border:0;font-size:1.5rem;line-height:1;padding:6px}
 #menu{display:flex;flex-direction:column;padding-bottom:12px}
 #menu a{color:var(--fg);text-decoration:none;padding:8px 0;font-weight:600}
@@ -55,7 +55,8 @@ footer{border-top:1px solid var(--line);margin-top:36px;padding-block:18px 24px;
 <body>
 <header><div class="wrap">
 <div class="bar"><div class="logo"><b>AKR</b>PRONOS</div>
-<button id="code" aria-label="Copier le code promo 1xBet 1AKR">1AKR ⧉</button>
+<button id="code" aria-label="Copier le code promo 1xBet 1AKR">Code promo 1xBet
+1AKR ⧉</button>
 <button id="burger" aria-label="Menu" aria-expanded="false">☰</button></div>
 <nav id="menu" hidden><a href="#pronos">Pronostics</a><a href="#resultats">Résultats</a><a href="#methode">Notre méthode</a></nav>
 </div></header>
@@ -120,7 +121,7 @@ const menu=$("menu"),burger=$("burger");
 const toggle=o=>{menu.hidden=!o;burger.setAttribute("aria-expanded",o)};
 burger.onclick=()=>toggle(menu.hidden);
 menu.onclick=()=>toggle(false);
-$("code").onclick=e=>{const b=e.currentTarget;const done=t=>{b.textContent=t;setTimeout(()=>b.textContent="1AKR ⧉",1500)};
+$("code").onclick=e=>{const b=e.currentTarget;const done=t=>{b.textContent=t;setTimeout(()=>b.textContent="Code promo 1xBet\n1AKR ⧉",1500)};
 (navigator.clipboard?navigator.clipboard.writeText("1AKR"):Promise.reject()).then(()=>done("Copié"),()=>{getSelection().selectAllChildren(b)})};
 $("code2").onclick=e=>{const b=e.currentTarget;(navigator.clipboard?navigator.clipboard.writeText("1AKR"):Promise.reject()).then(()=>{b.textContent="Code copié"},()=>{b.textContent="Appui long sur 1AKR pour copier"})};
 charger();setInterval(charger,120000);
