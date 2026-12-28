@@ -71,8 +71,23 @@ details summary.card{margin-bottom:10px}
 .an th,.an td{padding:7px 3px;border-bottom:1px solid var(--line);text-align:center;overflow-wrap:anywhere}.an td:first-child{text-align:left;color:var(--muted)}
 .an p{font-size:.9rem;margin:0}.an .mini{font-size:.75rem;color:var(--muted);margin-top:10px}
 </style>
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#13213a">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+#burger,#menu{display:none!important}
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+#bas{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(6,1fr);background:#0e1a2e;border-top:1px solid var(--line);padding:8px 2px calc(8px + env(safe-area-inset-bottom,0px))}
+#bas a{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;font-size:.64rem;font-weight:700;white-space:nowrap}
+#bas svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#install{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+#charge{position:fixed;left:0;bottom:calc(62px + env(safe-area-inset-bottom,0px));height:4px;width:0;z-index:60;background:linear-gradient(90deg,#19d3ae,#d4ff3f);transition:width .25s,opacity .4s}
+</style>
+<style>.eyebrow{letter-spacing:.08em;gap:8px}.eyebrow span:first-child{flex-basis:100%}</style>
+<style>.cote{display:block;font-size:.85rem;margin-top:12px}.cote input{display:block;width:100%;margin-top:6px;padding:10px;font:600 1rem var(--body);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px}.an output{display:block;margin-top:8px;font-weight:700}</style>
 </head>
 <body>
+<div id="top"></div><div id="charge"></div>
 <div id="intro" style="position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px">
 <div class="logo" style="margin:0;font-size:2.8rem"><b>AKR</b>PRONOS</div>
 <button id="entrer" style="background:var(--teal);color:var(--ink);border:0;padding:14px 40px;font-size:1.1rem">Entrer</button></div>
@@ -84,7 +99,7 @@ details summary.card{margin-bottom:10px}
 <nav id="menu" hidden><a href="#direct">En direct</a><a href="#pronos">Pronostics</a><a href="#resultats">Résultats</a><a href="#semaine">7 derniers jours</a><a href="#methode">Notre méthode</a></nav>
 </div></header>
 <main class="wrap">
-<div class="eyebrow"><span>Signal football</span><span id="date"></span></div>
+<div class="eyebrow"><span>Signal football</span><span id="date"></span><span id="horloge" style="color:var(--lime);font-variant-numeric:tabular-nums"></span></div>
 <h1>Lire le match. <em>Jouer le signal.</em></h1>
 <p class="lead">Les pronostics football qui vont à l’essentiel. Une lecture claire, des signaux précis, avant le coup d’envoi.</p>
 <div class="cta"><a class="main" href="#pronos">Voir les pronostics ↗</a><a href="#methode">Notre méthode ↗</a></div>
@@ -101,7 +116,12 @@ details summary.card{margin-bottom:10px}
 <section id="resultats"><h2>Résultats</h2><div id="results"></div></section>
 <section id="semaine"><h2>7 derniers jours</h2><div id="week"></div></section>
 <section id="methode"><h2>Notre méthode</h2>
-<p class="lead">Le « Signal auto » est calculé à partir des buts marqués et encaissés au classement. Il ne tient pas compte des blessures. Un signal reste un avis, jamais une garantie.</p></section>
+<p class="lead">Chaque analyse suit 6 étapes : forme récente, face-à-face, statistiques, contexte, effectif, puis probabilités et value.</p>
+<h3>Construire un ticket</h3>
+<p>Calculez la value : (probabilité × cote) − 1. Au-dessus de zéro, elle est positive. Limitez un combiné à 3 ou 4 sélections indépendantes.</p>
+<h3>Gérer son argent</h3>
+<p>Ne misez jamais plus de 1 à 3 % de votre budget de jeu sur un ticket, et notez chaque pari. Parier comporte un risque de perte.</p>
+</section>
 <footer>Réservé aux plus de 18 ans seulement.</footer>
 </main>
 <script>
@@ -115,21 +135,29 @@ const gagne=(p,h,a)=>({"1":h>a,"N":h===a,"2":a>h,"+1.5":h+a>1,"+2.5":h+a>2})[p];
 const score=m=>m.score.regularTime||m.score.fullTime;
 const nom=t=>t.shortName||t.name||"À confirmer";
 let pronos=[],auto={};
-const ouvertes=new Set();
+const ouvertes=new Set(),cotes={};
 document.addEventListener("toggle",e=>{const k=e.target.dataset?.k;if(k)e.target.open?ouvertes.add(k):ouvertes.delete(k)},true);
+const valeur=(p,c)=>{const v=p/100*Number(String(c).replace(",","."))-1;return !(Number(String(c).replace(",","."))>1)?"":v>0?`Value positive selon le modèle : +${Math.round(v*100)} %`:`Pas de value : ${Math.round(v*100)} %`};
+document.addEventListener("input",e=>{const i=e.target;if(!i.dataset.cote)return;cotes[i.dataset.cote]=i.value;i.closest("details").querySelector("output").textContent=valeur(i.dataset.p,i.value)});
 function analyse(m,a){
- const n=v=>Number(v)||0,d=esc(nom(m.homeTeam)),e=esc(nom(m.awayTeam));
+ const n=v=>Number(v)||0,d=esc(nom(m.homeTeam)),e=esc(nom(m.awayTeam)),x=a.dom||{},y=a.ext||{},f=v=>String(n(v)).replace(".",",");
  const barre=(t,v)=>`<div class="pb"><span>${t}</span><i><u style="width:${n(v)}%"></u></i><b>${n(v)} %</b></div>`;
- const moy=(x,j)=>(n(x)/(n(j)||1)).toFixed(1).replace(".",",");
+ const table=l=>`<table><tr><th></th><th>${d}</th><th>${e}</th></tr>${l.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("")}</table>`;
  const ecart=n(a.p1)-n(a.p2);
- const lecture=Math.abs(ecart)<12?"Les chiffres donnent un match équilibré, sans favori net.":`${ecart>0?d:e} part favori d’après les chiffres${Math.abs(ecart)>=30?" avec une marge nette":""}.`;
- const buts=n(a.o25)>=55?"Le modèle attend un match plutôt ouvert.":n(a.o25)<=42?"Le modèle attend peu de buts.":"Le nombre de buts reste incertain.";
- const lignes=[["Classement",n(a.dom?.rang)+"e",n(a.ext?.rang)+"e"],["Points",n(a.dom?.pts),n(a.ext?.pts)],["Buts marqués / match",moy(a.dom?.bp,a.dom?.j),moy(a.ext?.bp,a.ext?.j)],["Buts encaissés / match",moy(a.dom?.bc,a.dom?.j),moy(a.ext?.bc,a.ext?.j)],["Buts attendus",String(n(a.xd)).replace(".",","),String(n(a.xe)).replace(".",",")]];
+ const lecture=Math.abs(ecart)<12?"Match équilibré, sans favori net.":`${ecart>0?d:e} part favori${Math.abs(ecart)>=30?" avec une marge nette":""}.`;
+ const profil=n(a.o25)>=55?"Profil ouvert.":n(a.o25)<=42?"Profil fermé, peu de buts attendus.":"Nombre de buts incertain.";
+ const h2h=a.h2h?.length?a.h2h.map(esc).join("<br>"):"Pas encore de face-à-face cette saison.";
  return `<details class="an" data-k="${n(m.id)}" ${ouvertes.has(String(m.id))?"open":""}><summary>Voir l’analyse détaillée</summary>
-<h3>Probabilités estimées</h3>${barre(d,a.p1)}${barre("Match nul",a.pn)}${barre(e,a.p2)}${barre("Plus de 1,5 but",a.o15)}${barre("Plus de 2,5 buts",a.o25)}
-<h3>Comparatif</h3><table><tr><th></th><th>${d}</th><th>${e}</th></tr>${lignes.map(l=>`<tr><td>${l[0]}</td><td>${l[1]}</td><td>${l[2]}</td></tr>`).join("")}</table>
-<h3>Lecture du match</h3><p>${lecture} ${buts} ${a.signal?"":"Aucun signal n’est retenu : le match est trop indécis."}</p>
-<p class="mini">Calcul basé sur le classement. Blessures, suspensions et compositions non prises en compte.</p></details>`;
+<h3>1. Forme et dynamique</h3>${table([["6 derniers",esc(x.forme),esc(y.forme)],["Dom. / Ext.","Domicile<br>"+esc(x.lieu),"Extérieur<br>"+esc(y.lieu)],["Rang moyen des adversaires",n(x.adv)+"e",n(y.adv)+"e"]])}
+<p class="mini">V = victoire, N = nul, D = défaite. Le match le plus récent est à droite.</p>
+<h3>2. Face-à-face</h3><p>${h2h}</p>
+<h3>3. Statistiques</h3>${table([["Buts marqués / match",f(x.bp),f(y.bp)],["Buts encaissés / match",f(x.bc),f(y.bc)],["Buts en 1re période",f(x.mt),f(y.mt)],["Buts attendus (modèle)",f(a.xd),f(a.xe)]])}
+<h3>4. Contexte</h3>${table([["Classement",n(x.rang)+(n(x.rang)===1?"er":"e"),n(y.rang)+(n(y.rang)===1?"er":"e")],["Points",n(x.pts),n(y.pts)],["Jours depuis le dernier match",n(x.repos),n(y.repos)]])}
+<h3>5. Effectif</h3><p>Blessures, suspensions et compositions : non disponibles ici. Vérifiez-les avant le match.</p>
+<h3>6. Probabilités et value</h3>${barre(d,a.p1)}${barre("Match nul",a.pn)}${barre(e,a.p2)}${barre("Plus de 1,5 but",a.o15)}${barre("Plus de 2,5 buts",a.o25)}
+${a.signal?`<label class="cote">Cote proposée pour « ${esc(LABEL[a.signal])} »<input inputmode="decimal" data-cote="${n(m.id)}" data-p="${n(a.p)}" value="${esc(cotes[m.id]||"")}" placeholder="ex. 1,80"></label><output>${valeur(a.p,cotes[m.id]||"")}</output>`:""}
+<h3>Conclusion</h3><p>${lecture} ${profil} ${a.signal?"Signal retenu : "+esc(LABEL[a.signal])+".":"Aucun signal retenu : match trop indécis."}</p>
+<p class="mini">Estimation à partir des matchs de la saison dans cette compétition, sans xG ni absences. Une value calculée n’est pas un gain assuré.</p></details>`;
 }
 const prono=m=>pronos.find(p=>p.date===jour(m.utcDate)&&[m.homeTeam.name,m.homeTeam.shortName].some(n=>(n||"").toLowerCase()===String(p.domicile).toLowerCase()));
 function carte(m){
@@ -173,7 +201,7 @@ menu.onclick=()=>toggle(false);
 $("code").onclick=e=>{const b=e.currentTarget;const done=t=>{b.textContent=t;setTimeout(()=>b.textContent="Code promo 1xBet\n1AKR ⧉",1500)};
 (navigator.clipboard?navigator.clipboard.writeText("1AKR"):Promise.reject()).then(()=>done("Copié"),()=>{getSelection().selectAllChildren(b)})};
 $("code2").onclick=e=>{const b=e.currentTarget;(navigator.clipboard?navigator.clipboard.writeText("1AKR"):Promise.reject()).then(()=>{b.textContent="Code copié"},()=>{b.textContent="Appui long sur 1AKR pour copier"})};
-charger();setInterval(charger,60000);
+charger().finally(()=>window.charge=true);setInterval(charger,60000);
 </script>
 <script>
 (()=>{
@@ -193,6 +221,60 @@ const secours=()=>{const t=document.createElement("textarea");t.value="1AKR";t.r
 const copier=async()=>{if(secours())return true;try{await navigator.clipboard.writeText("1AKR");return true}catch(e){return false}};
 for(const id of ["code","code2"]){const b=document.getElementById(id),avant=b.textContent;
 b.onclick=async()=>{const ok=await copier();b.textContent=ok?"✓ Code copié":"Code : 1AKR";setTimeout(()=>b.textContent=avant,1800)}}
+})();
+</script>
+<div id="install" hidden style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;max-width:500px;margin:auto;background:var(--card);border:1px solid var(--teal);border-radius:14px;padding:14px">
+<p id="itexte" style="margin:0 0 10px;font-weight:700">Installer AKRPRONOS sur votre écran d’accueil ?</p>
+<button id="ioui" style="background:var(--teal);color:var(--ink);border:0">Installer</button> <button id="inon">Plus tard</button></div>
+<script>
+(()=>{
+const box=document.getElementById("install"),oui=document.getElementById("ioui");
+if(matchMedia("(display-mode: standalone)").matches||navigator.standalone)return;
+let invite=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e;box.hidden=false});
+addEventListener("appinstalled",()=>box.hidden=true);
+oui.onclick=async()=>{if(!invite)return;box.hidden=true;await invite.prompt();invite=null};
+document.getElementById("inon").onclick=()=>box.hidden=true;
+if(/iphone|ipad|ipod/i.test(navigator.userAgent)){document.getElementById("itexte").textContent="Pour installer : touchez Partager, puis « Sur l’écran d’accueil ».";oui.hidden=true;box.hidden=false}
+})();
+</script>
+<script>
+(()=>{
+const tick=()=>{const d=new Date();
+document.getElementById("date").textContent=d.toLocaleDateString("fr-FR",{timeZone:"Africa/Douala",day:"numeric",month:"short",year:"numeric"});
+document.getElementById("horloge").textContent=d.toLocaleTimeString("fr-FR",{timeZone:"Africa/Douala",hour:"2-digit",minute:"2-digit",second:"2-digit"})};
+tick();setInterval(tick,1000);
+})();
+</script>
+<nav id="bas" aria-label="Menu principal"><a href="#top" style="color:#f4f7f8"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Accueil</a><a href="#direct" style="color:#ff5c6c"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M7 7a7 7 0 000 10M17 7a7 7 0 010 10"/></svg>Direct</a><a href="#pronos" style="color:#d4ff3f"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8l4 3-1.5 4.5h-5L8 11z"/></svg>Pronos</a><a href="#resultats" style="color:#ffbe3d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 1 4 4 4M16 6h4c0 3-1 4-4 4M12 13v4M8 20h8"/></svg>Résultats</a><a href="#semaine" style="color:#4db5ff"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>7 jours</a><a href="#methode" style="color:#ff8ad0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Méthode</a></nav>
+<script>
+(()=>{
+const b=document.getElementById("charge"),debut=Date.now();let v=8;
+const t=setInterval(()=>{
+ const fini=(window.charge&&Date.now()-debut>900)||Date.now()-debut>10000;
+ v=fini?100:v+(90-v)*.12;b.style.width=v+"%";
+ if(fini){clearInterval(t);setTimeout(()=>b.style.opacity=0,400)}
+},100);
+})();
+</script>
+<style>#bas a[aria-current]{background:color-mix(in srgb,currentColor 18%,transparent);border-radius:10px}#bas a{padding:4px 0}</style>
+<script>
+(()=>{
+const pages=["direct","pronos","bientot","resultats","semaine","methode"];
+const main=document.querySelector("main");
+function ouvrir(){
+ let h=location.hash.slice(1);
+ if(!pages.includes(h))h="top";
+ for(const el of main.children){
+  if(el.tagName==="FOOTER")continue;
+  const accueil=!pages.includes(el.id);
+  el.hidden=h==="top"?!accueil:!(el.id===h||(h==="pronos"&&el.id==="bientot"));
+ }
+ document.querySelectorAll("#bas a").forEach(a=>a.getAttribute("href")==="#"+h?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+ scrollTo({top:0,behavior:"instant"});
+}
+addEventListener("hashchange",ouvrir);
+ouvrir();
 })();
 </script>
 </body>
