@@ -213,6 +213,8 @@ function analyse(m,a){
 ["Nombre de buts",`${n(a.buts)} but(s) au total (${n(a.pbuts)} %)<br>${n(a.o25)>=50?`Plus de 2,5 (${n(a.o25)} %)`:`Moins de 2,5 (${100-n(a.o25)} %)`}`],
 ["Scores exacts possibles",a.exacts.map(x=>`${esc(x[0])} (${n(x[1])} %)`).join("<br>")]]):""}
 <p class="mini">Un score exact se réalise rarement : même le premier proposé a beaucoup plus de chances d’être faux que juste.</p>
+${a.plus?`<h3>Autres analyses</h3>${barre("1X : "+d+" ou nul",a.plus.c1x)}${barre("X2 : "+e+" ou nul",a.plus.cx2)}${barre("12 : pas de nul",a.plus.c12)}${barre("Les deux marquent",a.plus.btts)}${barre("Moins de 3,5 buts",a.plus.m35)}${barre(d+" sans encaisser",a.plus.cageD)}${barre(e+" sans encaisser",a.plus.cageE)}
+<h3>Tendances des derniers matchs</h3>${table([["Plus de 2,5 buts",n(x.plus25)+"/"+n(x.n),n(y.plus25)+"/"+n(y.n)],["Les deux ont marqué",n(x.deux)+"/"+n(x.n),n(y.deux)+"/"+n(y.n)],["Sans encaisser",n(x.cage)+"/"+n(x.n),n(y.cage)+"/"+n(y.n)],["Sans marquer",n(x.muet)+"/"+n(x.n),n(y.muet)+"/"+n(y.n)]])}`:""}
 <h3>1. Forme et dynamique</h3>${table([["6 derniers",esc(x.forme),esc(y.forme)],["Dom. / Ext.","Domicile<br>"+esc(x.lieu),"Extérieur<br>"+esc(y.lieu)],["Rang moyen des adversaires",n(x.adv)+"e",n(y.adv)+"e"]])}
 <p class="mini">V = victoire, N = nul, D = défaite. Le match le plus récent est à droite.</p>
 <h3>2. Face-à-face</h3><p>${h2h}</p>
