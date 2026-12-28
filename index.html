@@ -130,6 +130,7 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 @media (prefers-reduced-motion:reduce){.anim *,.anim b::after,.trait,#entrer{animation:none!important}.anim b::after{display:none}}
 #intro{overflow:hidden}
 </style>
+<style>#basket{--c:#ff9a4d}#plus{--c:#7ee787}.chercher{width:100%;padding:12px;margin-bottom:12px;font:400 1rem var(--body);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px}</style>
 </head>
 <body>
 <div id="top"></div><div id="charge"></div>
@@ -169,6 +170,9 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 <h3>Gérer son argent</h3>
 <p>Ne misez jamais plus de 1 à 3 % de votre budget de jeu sur un ticket, et notez chaque pari. Parier comporte un risque de perte.</p>
 </section>
+<div id="sports" class="card" style="margin-top:22px"><p class="teams" style="margin:0">Autres matchs</p><a class="part" style="background:#ff9a4d" href="#basket">🏀 Basket</a><a class="part" style="background:#d4ff3f" href="#plus">⚽ Plus de football</a></div>
+<section id="basket"><h2>Basket</h2><input class="chercher" type="search" aria-label="Chercher une équipe ou un championnat" placeholder="Chercher une équipe ou un pays"><div class="sliste"></div></section>
+<section id="plus"><h2>Plus de football</h2><input class="chercher" type="search" aria-label="Chercher une équipe ou un championnat" placeholder="Chercher une équipe ou un pays"><div class="sliste"></div></section>
 <div id="partage" class="card" style="margin-top:22px">
 <p class="teams" style="margin:0 0 12px">Faites connaître AKRPRONOS</p>
 <a id="wa" class="part" style="background:#25d366" target="_blank" rel="noopener">Partager sur WhatsApp</a>
@@ -341,7 +345,7 @@ const t=setInterval(()=>{
 <style>#bas a[aria-current]{background:color-mix(in srgb,currentColor 18%,transparent);border-radius:10px}#bas a{padding:4px 0}</style>
 <script>
 (()=>{
-const pages=["favoris","direct","pronos","bientot","resultats","semaine","methode"];
+const pages=["basket","plus","favoris","direct","pronos","bientot","resultats","semaine","methode"];
 const main=document.querySelector("main");
 function ouvrir(){
  let h=location.hash.slice(1);
@@ -380,6 +384,38 @@ const tick=()=>document.querySelectorAll(".rebours").forEach(p=>{
 setInterval(tick,1000);
 new MutationObserver(tick).observe(document.querySelector("main"),{childList:true,subtree:true});
 tick();
+})();
+</script>
+<script>
+(()=>{
+const sportDe={basket:"basket",plus:"foot"},donnees={};
+const texte=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const image=u=>/^https:\/\//.test(u||"")?`<img src="${texte(u)}" alt="" width="48" height="48" loading="lazy" onerror="this.style.visibility='hidden'">`:"";
+function carte(m){
+ const avenir=m.etat==="NS",fini=["FT","AET","PEN","AOT"].includes(m.etat),annule=["PST","CANC","ABD","POST","SUSP"].includes(m.etat);
+ const heure=new Date(m.debut).toLocaleString("fr-FR",{timeZone:"Africa/Douala",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+ const etat=fini?"Terminé":annule?"Reporté / annulé":avenir||m.etat==="TBD"?heure:"En cours";
+ return `<article class="card"><div class="top"><span>${texte(m.ligue)} · ${texte(m.pays)}</span><span>${etat}</span></div><div class="affiche"><div>${image(m.domLogo)}<span>${texte(m.dom)}</span></div><b>${m.sd!=null&&m.se!=null?texte(m.sd)+" - "+texte(m.se):"–"}</b><div>${image(m.extLogo)}<span>${texte(m.ext)}</span></div></div>${avenir?`<p class="rebours" data-debut="${texte(m.debut)}"></p>`:""}</article>`;
+}
+function afficher(id){
+ const el=document.getElementById(id),q=el.querySelector(".chercher").value.toLowerCase(),d=donnees[id];
+ if(!d)return;
+ const l=d.filter(m=>[m.dom,m.ext,m.ligue,m.pays].join(" ").toLowerCase().includes(q));
+ el.querySelector(".sliste").innerHTML=l.slice(0,60).map(carte).join("")||'<p class="lead">Aucun match trouvé.</p>';
+}
+async function ouvrir(){
+ const id=location.hash.slice(1),s=sportDe[id];if(!s)return;
+ const zone=document.querySelector("#"+id+" .sliste");
+ if(!donnees[id])zone.innerHTML='<p class="lead">Chargement…</p>';
+ try{
+  const rep=await Promise.all([0,1].map(j=>fetch(`/api/sports?s=${s}&j=${j}`)));
+  if(!rep[0].ok)throw 0;
+  const lots=await Promise.all(rep.map(r=>r.ok?r.json():{matches:[]}));
+  donnees[id]=lots.flatMap(x=>x.matches);afficher(id);
+ }catch(e){zone.innerHTML='<p class="lead">Matchs indisponibles pour le moment. Le quota du jour est peut-être atteint.</p>'}
+}
+document.querySelectorAll(".chercher").forEach(i=>i.oninput=()=>afficher(i.closest("section").id));
+addEventListener("hashchange",ouvrir);ouvrir();
 })();
 </script>
 </body>
