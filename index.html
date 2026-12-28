@@ -74,8 +74,19 @@ details summary.card{margin-bottom:10px}
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#13213a">
 <link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+#burger,#menu{display:none!important}
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+#bas{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(6,1fr);background:#0e1a2e;border-top:1px solid var(--line);padding:8px 2px calc(8px + env(safe-area-inset-bottom,0px))}
+#bas a{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;font-size:.64rem;font-weight:700;white-space:nowrap}
+#bas svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#install{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
+#charge{position:fixed;left:0;bottom:calc(62px + env(safe-area-inset-bottom,0px));height:4px;width:0;z-index:60;background:linear-gradient(90deg,#19d3ae,#d4ff3f);transition:width .25s,opacity .4s}
+</style>
+<style>.eyebrow{letter-spacing:.08em;gap:8px}.eyebrow span:first-child{flex-basis:100%}</style>
 </head>
 <body>
+<div id="top"></div><div id="charge"></div>
 <div id="intro" style="position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px">
 <div class="logo" style="margin:0;font-size:2.8rem"><b>AKR</b>PRONOS</div>
 <button id="entrer" style="background:var(--teal);color:var(--ink);border:0;padding:14px 40px;font-size:1.1rem">Entrer</button></div>
@@ -176,7 +187,7 @@ menu.onclick=()=>toggle(false);
 $("code").onclick=e=>{const b=e.currentTarget;const done=t=>{b.textContent=t;setTimeout(()=>b.textContent="Code promo 1xBet\n1AKR ⧉",1500)};
 (navigator.clipboard?navigator.clipboard.writeText("1AKR"):Promise.reject()).then(()=>done("Copié"),()=>{getSelection().selectAllChildren(b)})};
 $("code2").onclick=e=>{const b=e.currentTarget;(navigator.clipboard?navigator.clipboard.writeText("1AKR"):Promise.reject()).then(()=>{b.textContent="Code copié"},()=>{b.textContent="Appui long sur 1AKR pour copier"})};
-charger();setInterval(charger,60000);
+charger().finally(()=>window.charge=true);setInterval(charger,60000);
 </script>
 <script>
 (()=>{
@@ -219,6 +230,17 @@ const tick=()=>{const d=new Date();
 document.getElementById("date").textContent=d.toLocaleDateString("fr-FR",{timeZone:"Africa/Douala",day:"numeric",month:"short",year:"numeric"});
 document.getElementById("horloge").textContent=d.toLocaleTimeString("fr-FR",{timeZone:"Africa/Douala",hour:"2-digit",minute:"2-digit",second:"2-digit"})};
 tick();setInterval(tick,1000);
+})();
+</script>
+<nav id="bas" aria-label="Menu principal"><a href="#top" style="color:#f4f7f8"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Accueil</a><a href="#direct" style="color:#ff5c6c"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M7 7a7 7 0 000 10M17 7a7 7 0 010 10"/></svg>Direct</a><a href="#pronos" style="color:#d4ff3f"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8l4 3-1.5 4.5h-5L8 11z"/></svg>Pronos</a><a href="#resultats" style="color:#ffbe3d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 1 4 4 4M16 6h4c0 3-1 4-4 4M12 13v4M8 20h8"/></svg>Résultats</a><a href="#semaine" style="color:#4db5ff"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>7 jours</a><a href="#methode" style="color:#ff8ad0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Méthode</a></nav>
+<script>
+(()=>{
+const b=document.getElementById("charge"),debut=Date.now();let v=8;
+const t=setInterval(()=>{
+ const fini=(window.charge&&Date.now()-debut>900)||Date.now()-debut>10000;
+ v=fini?100:v+(90-v)*.12;b.style.width=v+"%";
+ if(fini){clearInterval(t);setTimeout(()=>b.style.opacity=0,400)}
+},100);
 })();
 </script>
 </body>
