@@ -58,10 +58,18 @@ function analyser(m, finis, rangs) {
   }));
   for (const k of ["1", "N", "2", "+1.5", "+2.5"]) t[k] /= t.total;
   const signal = t["1"] >= 0.55 ? "1" : t["2"] >= 0.55 ? "2" : t["+2.5"] >= 0.55 ? "+2.5" : t["+1.5"] >= 0.7 ? "+1.5" : null;
+  const scores = [], totaux = [];
+  h.forEach((ph, i) => a.forEach((pa, j) => {
+    const p = (ph * pa) / t.total;
+    scores.push([`${i} - ${j}`, p]);
+    totaux[i + j] = (totaux[i + j] || 0) + p;
+  }));
+  const exacts = scores.sort((x, y) => y[1] - x[1]).slice(0, 3).map(([s, p]) => [s, pc(p)]);
+  const buts = totaux.indexOf(Math.max(...totaux));
   const h2h = finis.filter(x => [x.homeTeam.id, x.awayTeam.id].includes(m.homeTeam.id) && [x.homeTeam.id, x.awayTeam.id].includes(m.awayTeam.id))
     .map(x => `${x.homeTeam.shortName} ${score(x).home} - ${score(x).away} ${x.awayTeam.shortName}`);
   return { signal, p: signal ? pc(t[signal]) : null, p1: pc(t["1"]), pn: pc(t.N), p2: pc(t["2"]), o15: pc(t["+1.5"]), o25: pc(t["+2.5"]),
-    xd: +lh.toFixed(1), xe: +la.toFixed(1), dom: d.stats, ext: e.stats, h2h };
+    xd: +lh.toFixed(1), xe: +la.toFixed(1), dom: d.stats, ext: e.stats, h2h, exacts, buts, pbuts: pc(totaux[buts]) };
 }
 
 module.exports = async (req, res) => {
