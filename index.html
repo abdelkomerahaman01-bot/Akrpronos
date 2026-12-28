@@ -58,7 +58,7 @@ footer{border-top:1px solid var(--line);margin-top:36px;padding-block:18px 24px;
 <button id="code" aria-label="Copier le code promo 1xBet 1AKR">Code promo 1xBet
 1AKR ⧉</button>
 <button id="burger" aria-label="Menu" aria-expanded="false">☰</button></div>
-<nav id="menu" hidden><a href="#pronos">Pronostics</a><a href="#resultats">Résultats</a><a href="#methode">Notre méthode</a></nav>
+<nav id="menu" hidden><a href="#direct">En direct</a><a href="#pronos">Pronostics</a><a href="#resultats">Résultats</a><a href="#methode">Notre méthode</a></nav>
 </div></header>
 <main class="wrap">
 <div class="eyebrow"><span>Signal football</span><span id="date"></span></div>
@@ -72,6 +72,7 @@ footer{border-top:1px solid var(--line);margin-top:36px;padding-block:18px 24px;
 <button id="code2" style="margin-top:12px">Copier le code</button>
 </div>
 <div id="vedette"></div>
+<section id="direct"><h2 style="color:var(--lime)">● En direct</h2><div id="live"><p class="lead">Chargement…</p></div></section>
 <section id="pronos"><h2>Pronostics</h2><div id="list"></div><h2>Demain</h2><div id="demain"></div></section>
 <section id="resultats"><h2>Résultats</h2><div id="results"></div></section>
 <section id="methode"><h2>Notre méthode</h2>
@@ -110,11 +111,13 @@ async function charger(){
   const passes=matches.filter(m=>m.status==="FINISHED"&&prono(m)).reverse();
   const dm=matches.filter(m=>jour(m.utcDate)===jour(Date.now()+86400000));
   $("demain").innerHTML=dm.map(carte).join("")||'<p class="lead">Aucun match disponible demain.</p>';
+  const en=matches.filter(m=>["IN_PLAY","PAUSED"].includes(m.status));
+  $("live").innerHTML=en.map(carte).join("")||'<p class="lead">Aucun match en direct pour le moment.</p>';
   const v=du.find(prono);
   $("vedette").innerHTML=v?"<h2>Match du jour</h2>"+carte(v):"";
   $("list").innerHTML=du.map(carte).join("")||'<p class="lead">Aucun match disponible aujourd’hui.</p>';
   $("results").innerHTML=passes.map(carte).join("")||'<p class="lead">Pas encore de résultats.</p>';
- }catch(e){$("list").innerHTML='<p class="lead">Impossible de charger les matchs. Réessayez dans une minute.</p>'}
+ }catch(e){$("live").innerHTML='<p class="lead">Direct indisponible.</p>';$("list").innerHTML='<p class="lead">Impossible de charger les matchs. Réessayez dans une minute.</p>'}
 }
 $("date").textContent=new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"});
 const menu=$("menu"),burger=$("burger");
@@ -124,7 +127,7 @@ menu.onclick=()=>toggle(false);
 $("code").onclick=e=>{const b=e.currentTarget;const done=t=>{b.textContent=t;setTimeout(()=>b.textContent="Code promo 1xBet\n1AKR ⧉",1500)};
 (navigator.clipboard?navigator.clipboard.writeText("1AKR"):Promise.reject()).then(()=>done("Copié"),()=>{getSelection().selectAllChildren(b)})};
 $("code2").onclick=e=>{const b=e.currentTarget;(navigator.clipboard?navigator.clipboard.writeText("1AKR"):Promise.reject()).then(()=>{b.textContent="Code copié"},()=>{b.textContent="Appui long sur 1AKR pour copier"})};
-charger();setInterval(charger,120000);
+charger();setInterval(charger,60000);
 </script>
 </body>
 </html>
