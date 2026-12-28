@@ -51,8 +51,22 @@ section{scroll-margin-top:90px}
 footer{border-top:1px solid var(--line);margin-top:36px;padding-block:18px 24px;color:var(--muted);font-size:.8rem}
 </style>
 <style>body{margin:0}[hidden]{display:none!important}</style>
+<style>
+#vedette{--c:#19d3ae}#direct{--c:#ff5c6c}#pronos{--c:#d4ff3f}#bientot{--c:#b39bff}#resultats{--c:#ffbe3d}#semaine{--c:#4db5ff}#methode{--c:#ff8ad0}
+main section,#vedette:not(:empty){margin-top:22px;padding:16px 14px;border-radius:18px;background:color-mix(in srgb,var(--c) 9%,transparent);border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
+main h2{color:var(--c)!important;font-size:2rem;margin:0 0 12px;line-height:1.1}
+main section .card,#vedette .card{border-color:color-mix(in srgb,var(--c) 30%,var(--line))}
+main section .top span:first-child,#vedette .top span:first-child,main section .pick b,#vedette .pick b{color:var(--c)}
+main section .card:last-child,#vedette .card:last-child{margin-bottom:0}
+main section .lead{margin:0 0 10px}
+#menu a[href="#direct"]{color:#ff5c6c}#menu a[href="#pronos"]{color:#d4ff3f}#menu a[href="#resultats"]{color:#ffbe3d}#menu a[href="#semaine"]{color:#4db5ff}#menu a[href="#methode"]{color:#ff8ad0}
+details summary.card{margin-bottom:10px}
+</style>
 </head>
 <body>
+<div id="intro" style="position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px">
+<div class="logo" style="margin:0;font-size:2.8rem"><b>AKR</b>PRONOS</div>
+<button id="entrer" style="background:var(--teal);color:var(--ink);border:0;padding:14px 40px;font-size:1.1rem">Entrer</button></div>
 <header><div class="wrap">
 <div class="bar"><div class="logo"><b>AKR</b>PRONOS</div>
 <button id="code" aria-label="Copier le code promo 1xBet 1AKR">Code promo 1xBet
@@ -73,11 +87,12 @@ footer{border-top:1px solid var(--line);margin-top:36px;padding-block:18px 24px;
 </div>
 <div id="vedette"></div>
 <section id="direct"><h2 style="color:var(--lime)">● En direct</h2><div id="live"><p class="lead">Chargement…</p></div></section>
-<section id="pronos"><h2>Pronostics</h2><p class="lead" style="font-size:.85rem">« Signal auto » : estimation calculée à partir des buts au classement, sans tenir compte des blessures. Aucun gain garanti.</p><div id="list"></div><h2>Demain</h2><div id="demain"></div></section>
+<section id="pronos"><h2>Pronostics</h2><p class="lead" style="font-size:.85rem">« Signal auto » : estimation calculée à partir des buts au classement, sans tenir compte des blessures. Aucun gain garanti.</p><div id="list"></div></section>
+<section id="bientot"><h2>Demain</h2><div id="demain"></div></section>
 <section id="resultats"><h2>Résultats</h2><div id="results"></div></section>
 <section id="semaine"><h2>7 derniers jours</h2><div id="week"></div></section>
 <section id="methode"><h2>Notre méthode</h2>
-<p class="lead">Pour chaque match, on regarde la forme récente, les absences et les confrontations passées, puis on retient un seul signal. Un signal reste un avis, jamais une garantie.</p></section>
+<p class="lead">Le « Signal auto » est calculé à partir des buts marqués et encaissés au classement. Il ne tient pas compte des blessures. Un signal reste un avis, jamais une garantie.</p></section>
 <footer>Réservé aux plus de 18 ans. Si vous pariez, ne misez que ce que vous pouvez perdre et faites une pause si le jeu devient un problème. Données football : football-data.org. Heures du Cameroun.</footer>
 </main>
 <script>
@@ -118,7 +133,7 @@ async function charger(){
   const limite=jour(Date.now()-6*86400000),jours={};
   matches.filter(m=>m.status==="FINISHED"&&jour(m.utcDate)>=limite).reverse().forEach(m=>(jours[jour(m.utcDate)]??=[]).push(m));
   const ouverts=new Set([...document.querySelectorAll("#week details[open]")].map(d=>d.dataset.j));
-  $("week").innerHTML=Object.keys(jours).sort().reverse().map(j=>`<details data-j="${j}" ${ouverts.has(j)?"open":""}><summary class="card" style="cursor:pointer;font-weight:700;text-transform:capitalize">${new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})} · ${jours[j].length} match(s)</summary>${jours[j].map(carte).join("")}</details>`).join("")||'<p class="lead">Aucun match terminé sur cette période.</p>';
+  $("week").innerHTML=Object.keys(jours).sort().reverse().map(j=>`<details data-j="${j}" ${ouverts.has(j)?"open":""}><summary class="card" style="cursor:pointer;font-weight:700">${new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})} · ${jours[j].length} match(s)</summary>${jours[j].map(carte).join("")}</details>`).join("")||'<p class="lead">Aucun match terminé sur cette période.</p>';
   const v=du.find(prono)||du.find(m=>auto[m.id]&&["TIMED","SCHEDULED"].includes(m.status));
   $("vedette").innerHTML=v?"<h2>Match du jour</h2>"+carte(v):"";
   $("list").innerHTML=du.map(carte).join("")||'<p class="lead">Aucun match disponible aujourd’hui.</p>';
@@ -134,6 +149,26 @@ $("code").onclick=e=>{const b=e.currentTarget;const done=t=>{b.textContent=t;set
 (navigator.clipboard?navigator.clipboard.writeText("1AKR"):Promise.reject()).then(()=>done("Copié"),()=>{getSelection().selectAllChildren(b)})};
 $("code2").onclick=e=>{const b=e.currentTarget;(navigator.clipboard?navigator.clipboard.writeText("1AKR"):Promise.reject()).then(()=>{b.textContent="Code copié"},()=>{b.textContent="Appui long sur 1AKR pour copier"})};
 charger();setInterval(charger,60000);
+</script>
+<script>
+(()=>{
+const intro=document.getElementById("intro");
+const vibrer=()=>{try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}};
+document.addEventListener("click",e=>{if(e.target.closest("button,a,summary"))vibrer()});
+const son=()=>{try{const c=new (window.AudioContext||window.webkitAudioContext)();
+[523,659,784].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.12;o.frequency.value=f;
+g.gain.setValueAtTime(.2,t);g.gain.exponentialRampToValueAtTime(.001,t+.4);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.4)})}catch(e){}};
+try{if(sessionStorage.getItem("entre"))intro.hidden=true}catch(e){}
+document.getElementById("entrer").onclick=()=>{son();intro.style.display="none";try{sessionStorage.setItem("entre","1")}catch(e){}};
+})();
+</script>
+<script>
+(()=>{
+const secours=()=>{const t=document.createElement("textarea");t.value="1AKR";t.readOnly=true;t.style.cssText="position:fixed;top:0;opacity:0";document.body.appendChild(t);t.select();t.setSelectionRange(0,4);let ok=false;try{ok=document.execCommand("copy")}catch(e){}t.remove();return ok};
+const copier=async()=>{if(secours())return true;try{await navigator.clipboard.writeText("1AKR");return true}catch(e){return false}};
+for(const id of ["code","code2"]){const b=document.getElementById(id),avant=b.textContent;
+b.onclick=async()=>{const ok=await copier();b.textContent=ok?"✓ Code copié":"Code : 1AKR";setTimeout(()=>b.textContent=avant,1800)}}
+})();
 </script>
 </body>
 </html>
