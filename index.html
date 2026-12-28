@@ -138,10 +138,12 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 <div class="anim" role="img" aria-label="AKRPRONOS"><span class="ballon" aria-hidden="true">⚽</span><b aria-hidden="true">AKR</b><i aria-hidden="true"><span style="animation-delay:0.70s">P</span><span style="animation-delay:0.81s">R</span><span style="animation-delay:0.92s">O</span><span style="animation-delay:1.03s">N</span><span style="animation-delay:1.14s">O</span><span style="animation-delay:1.25s">S</span></i></div>
 <div class="trait" aria-hidden="true"></div>
 <button id="entrer" style="background:var(--teal);color:var(--ink);border:0;padding:14px 40px;font-size:1.1rem">Entrer</button></div>
+<script>try{const x=localStorage.getItem("theme");if(x)document.documentElement.dataset.theme=x}catch(e){}</script>
 <header><div class="wrap">
 <div class="bar"><div class="logo orbite"><b>AKR</b>PRONOS<span class="ox" aria-hidden="true"><span class="oy">⚽</span></span></div>
 <button id="code" aria-label="Copier le code promo 1xBet 1AKR">Code promo 1xBet
 1AKR ⧉</button>
+<button id="ouvre-param" type="button" aria-label="Paramètres">⚙️</button>
 <button id="burger" aria-label="Menu" aria-expanded="false">☰</button></div>
 <nav id="menu" hidden><a href="#direct">En direct</a><a href="#pronos">Pronostics</a><a href="#resultats">Résultats</a><a href="#semaine">7 derniers jours</a><a href="#methode">Notre méthode</a></nav>
 </div></header>
@@ -551,6 +553,72 @@ async function charger(){
  }catch(e){}
 }
 addEventListener("hashchange",charger);charger();setInterval(charger,60000);
+})();
+</script>
+<div id="reglages" role="dialog" aria-modal="true" aria-label="Paramètres" hidden><div class="boite">
+<div class="tete"><b>⚙️ Paramètres</b><button type="button" id="ferme-param" aria-label="Fermer">✕</button></div>
+<h3>👤 Mon compte</h3>
+<p class="moi"><span id="p-avatar">⚽</span><b id="p-nom">Invité</b></p>
+<label for="p-pseudo">Votre pseudo</label><input id="p-pseudo" maxlength="20" autocomplete="nickname" placeholder="ex. Kevin">
+<div class="avatars"><button type="button" data-av="⚽">⚽</button><button type="button" data-av="🏀">🏀</button><button type="button" data-av="🦁">🦁</button><button type="button" data-av="🔥">🔥</button><button type="button" data-av="👑">👑</button><button type="button" data-av="⭐">⭐</button></div>
+<button type="button" id="p-garder">Enregistrer</button> <button type="button" id="p-effacer">Effacer mon profil</button>
+<p class="mini" id="p-info">Profil gardé sur ce téléphone uniquement. Aucun mot de passe ni e-mail n’est demandé.</p>
+<h3>🎨 Thème</h3><div class="themes"><button type="button" data-choix="marine"><i style="background:linear-gradient(135deg,#13213a 50%,#19d3ae 50%,#19d3ae 75%,#d4ff3f 75%)"></i>Nuit marine</button><button type="button" data-choix="or"><i style="background:linear-gradient(135deg,#0d0d0f 50%,#f5c542 50%,#f5c542 75%,#ffe08a 75%)"></i>Noir et or</button><button type="button" data-choix="stade"><i style="background:linear-gradient(135deg,#0b2118 50%,#3ddc84 50%,#3ddc84 75%,#eaff6b 75%)"></i>Vert stade</button><button type="button" data-choix="neon"><i style="background:linear-gradient(135deg,#1a1030 50%,#c77dff 50%,#c77dff 75%,#5ef2ff 75%)"></i>Violet néon</button><button type="button" data-choix="clair"><i style="background:linear-gradient(135deg,#f3f5f9 50%,#0b7a63 50%,#0b7a63 75%,#1d4ed8 75%)"></i>Clair</button></div>
+</div></div>
+<style>
+#ouvre-param{background:none;border:1px solid var(--line);padding:8px 10px;font-size:1.2rem;line-height:1}
+.bar{gap:6px}header .bar .logo{font-size:clamp(.95rem,4.6vw,1.5rem);letter-spacing:.06em;gap:6px}header #code{font-size:.66rem;line-height:1.35;padding:6px 8px}
+#reglages{position:fixed;inset:0;z-index:60;background:#000b;overflow-y:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
+#reglages .boite{max-width:480px;margin:auto;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:18px}
+#reglages .tete{display:flex;justify-content:space-between;align-items:center;font-size:1.2rem}
+#reglages input{display:block;width:100%;box-sizing:border-box;margin:6px 0 10px;padding:12px;font-size:1rem;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px}
+#reglages button{background:var(--bg);color:var(--fg);border:1px solid var(--line)}
+#reglages #p-garder{background:var(--teal);color:var(--ink);border:0;font-weight:800}
+.moi{display:flex;align-items:center;gap:12px;font-size:1.2rem}.moi span{font-size:2.2rem}
+.avatars{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}#reglages .avatars button{font-size:1.4rem;padding:6px 10px}
+.themes{display:grid;gap:8px}#reglages .themes button{display:flex;align-items:center;gap:12px;text-align:left;padding:10px}
+.themes i{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);flex:none}
+#reglages [aria-pressed=true]{border:2px solid var(--teal);font-weight:800}
+#salut:empty{display:none}#salut{margin:0 0 6px;font-weight:700;color:var(--teal)}
+:root[data-theme=or]{--bg:#0d0d0f;--card:#19181a;--line:#3a3427;--fg:#f8f4e9;--muted:#a89f8a;--teal:#f5c542;--lime:#ffe08a;--ink:#171203}
+:root[data-theme=stade]{--bg:#0b2118;--card:#123025;--line:#25503d;--fg:#f1faf4;--muted:#93b3a3;--teal:#3ddc84;--lime:#eaff6b;--ink:#04140d}
+:root[data-theme=neon]{--bg:#1a1030;--card:#261845;--line:#46306f;--fg:#f8f3ff;--muted:#ac9bc9;--teal:#c77dff;--lime:#5ef2ff;--ink:#14062b}
+:root[data-theme=clair]{--bg:#f3f5f9;--card:#ffffff;--line:#cfd7e3;--fg:#101828;--muted:#526079;--teal:#0b7a63;--lime:#1d4ed8;--ink:#ffffff;--ko:#b42318;color-scheme:light}
+:root[data-theme=or] #bas{background:#121113}:root[data-theme=stade] #bas{background:#081a12}:root[data-theme=neon] #bas{background:#130b25}
+:root[data-theme=clair] #bas{background:#fff}
+:root[data-theme=clair] #bas a{color:#1d2939!important}
+:root[data-theme=clair] :is(#vedette,#direct,#pronos,#bientot,#resultats,#semaine,#methode,#favoris,#basket,#plus){--c:#0b7a63}
+:root[data-theme=clair] :is(#direct h2,.part){color:#101828!important}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),racine=document.documentElement,panneau=$("reglages");
+const lire=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}};
+const ecrire=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);return true}catch(e){return false}};
+let avatar=lire("avatar","⚽");
+const marquer=(attr,v)=>panneau.querySelectorAll(`[data-${attr}]`).forEach(b=>b.setAttribute("aria-pressed",b.dataset[attr]===v));
+function theme(nom){
+ racine.dataset.theme=nom;ecrire("theme",nom);marquer("choix",nom);
+ document.querySelector('meta[name="theme-color"]')?.setAttribute("content",getComputedStyle(racine).getPropertyValue("--bg").trim());
+}
+const salut=document.createElement("p");salut.id="salut";document.querySelector("main h1")?.before(salut);
+function profil(){
+ const nom=lire("pseudo","");
+ $("p-nom").textContent=nom||"Invité";$("p-avatar").textContent=avatar;$("p-pseudo").value=nom;marquer("av",avatar);
+ salut.textContent=nom?`${avatar} Bonjour ${nom} !`:"";salut.hidden=document.querySelector("main h1").hidden;
+}
+const montrer=o=>{panneau.hidden=!o;document.body.style.overflow=o?"hidden":""};
+$("ouvre-param").onclick=()=>{profil();montrer(true)};
+$("ferme-param").onclick=()=>montrer(false);
+panneau.onclick=e=>{
+ if(e.target===panneau)return montrer(false);
+ const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.choix)theme(b.dataset.choix);
+ if(b.dataset.av){avatar=b.dataset.av;marquer("av",avatar);$("p-avatar").textContent=avatar}
+ if(b.id==="p-garder"){const ok=ecrire("pseudo",$("p-pseudo").value.trim()||null)&&ecrire("avatar",avatar);profil();$("p-info").textContent=ok?"✓ Profil enregistré sur ce téléphone.":"Impossible d’enregistrer sur ce navigateur."}
+ if(b.id==="p-effacer"){ecrire("pseudo",null);ecrire("avatar",null);avatar="⚽";profil();$("p-info").textContent="Profil effacé."}
+};
+theme(lire("theme","marine"));profil();
 })();
 </script>
 </body>
