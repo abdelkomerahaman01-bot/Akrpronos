@@ -634,19 +634,50 @@ for(const id of ["code","code2"]){const b=document.getElementById(id),avant=b.te
 b.onclick=async()=>{const ok=await copier();b.textContent=ok?"✓ Code copié":"Code : 1AKR";setTimeout(()=>b.textContent=avant,1800)}}
 })();
 </script>
-<div id="install" hidden style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;max-width:500px;margin:auto;background:var(--card);border:1px solid var(--teal);border-radius:14px;padding:14px">
-<p id="itexte" style="margin:0 0 10px;font-weight:700">Installer AKRPRONOS sur votre écran d’accueil ?</p>
-<button id="ioui" style="background:var(--teal);color:var(--ink);border:0">Installer</button> <button id="inon">Plus tard</button></div>
+<div id="install" hidden style="position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:40;max-width:500px;margin:auto;background:var(--card);border:1px solid var(--teal);border-radius:14px;padding:14px 14px 14px 16px;box-shadow:0 8px 28px #0006">
+<button type="button" id="i-ferme" aria-label="Fermer" style="position:absolute;top:8px;right:10px;background:none;border:0;color:var(--muted);font-size:1.35rem;line-height:1;padding:4px 8px">✕</button>
+<p id="itexte" style="margin:0 36px 12px 0;font-weight:700;font-size:.95rem">Installer AKRPRONOS sur votre écran d’accueil pour un accès rapide, comme une application.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button type="button" id="ioui" style="background:var(--teal);color:var(--ink);border:0;font-weight:800;flex:1;min-width:120px">⬇ Télécharger</button>
+<button type="button" id="inon" style="flex:1;min-width:100px">Plus tard</button>
+</div>
+</div>
 <script>
 (()=>{
-const box=document.getElementById("install"),oui=document.getElementById("ioui");
-if(matchMedia("(display-mode: standalone)").matches||navigator.standalone)return;
+const box=document.getElementById("install"),oui=document.getElementById("ioui"),non=document.getElementById("inon"),ferme=document.getElementById("i-ferme");
+const dejaApp=()=>matchMedia("(display-mode: standalone)").matches||!!navigator.standalone;
+const refuse=()=>{try{return localStorage.getItem("akr-install-ferme")==="1"}catch(e){return false}};
+const marquerRefuse=()=>{try{localStorage.setItem("akr-install-ferme","1")}catch(e){}};
+const montrer=()=>{if(!dejaApp()&&!refuse())box.hidden=false};
+const cacherSession=()=>{box.hidden=true}; // Plus tard = cette session seulement
+const cacherDef=()=>{box.hidden=true;marquerRefuse()}; // ✕ = plus jamais (sauf reset)
+if(dejaApp())return;
 let invite=null;
-addEventListener("beforeinstallprompt",e=>{e.preventDefault();invite=e;box.hidden=false});
-addEventListener("appinstalled",()=>box.hidden=true);
-oui.onclick=async()=>{if(!invite)return;box.hidden=true;await invite.prompt();invite=null};
-document.getElementById("inon").onclick=()=>box.hidden=true;
-if(/iphone|ipad|ipod/i.test(navigator.userAgent)){document.getElementById("itexte").textContent="Pour installer : touchez Partager, puis « Sur l’écran d’accueil ».";oui.hidden=true;box.hidden=false}
+window.akrInstallPrompt=async()=>{
+ if(dejaApp()){alert("AKRPRONOS est déjà installé.");return}
+ if(invite){try{await invite.prompt();invite=null;cacherDef()}catch(e){}return}
+ // iOS / navigateurs sans prompt natif
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+ alert(ios
+  ?"Sur iPhone : touchez le bouton Partager, puis « Sur l’écran d’accueil »."
+  :"Utilisez le menu du navigateur → « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
+};
+addEventListener("beforeinstallprompt",e=>{
+ e.preventDefault();
+ invite=e;
+ montrer();
+});
+addEventListener("appinstalled",()=>{cacherDef();invite=null});
+oui.onclick=()=>window.akrInstallPrompt();
+non.onclick=cacherSession;
+ferme.onclick=cacherDef;
+// iOS : pas d'événement beforeinstallprompt → on propose quand même jusqu'à ✕
+if(/iphone|ipad|ipod/i.test(navigator.userAgent)){
+ document.getElementById("itexte").textContent="Installez AKRPRONOS : touchez Partager, puis « Sur l’écran d’accueil ».";
+ montrer();
+}
+// Android / desktop : si l'événement tarde, on affiche quand même un rappel (sauf si déjà refusé)
+setTimeout(()=>{if(!invite)montrer()},2500);
 })();
 </script>
 <script>
@@ -960,6 +991,10 @@ addEventListener("hashchange",charger);charger();setInterval(charger,30000);
 <label for="p-langue">Autres langues</label><select id="p-langue"><option value="">🌐 Autres langues…</option><option value="es" translate="no">Español</option><option value="pt" translate="no">Português</option><option value="de" translate="no">Deutsch</option><option value="it" translate="no">Italiano</option><option value="nl" translate="no">Nederlands</option><option value="ar" translate="no">العربية</option><option value="zh-CN" translate="no">中文 (简体)</option><option value="zh-TW" translate="no">中文 (繁體)</option><option value="hi" translate="no">हिन्दी</option><option value="bn" translate="no">বাংলা</option><option value="ur" translate="no">اردو</option><option value="fa" translate="no">فارسی</option><option value="ru" translate="no">Русский</option><option value="uk" translate="no">Українська</option><option value="pl" translate="no">Polski</option><option value="ro" translate="no">Română</option><option value="el" translate="no">Ελληνικά</option><option value="tr" translate="no">Türkçe</option><option value="sv" translate="no">Svenska</option><option value="no" translate="no">Norsk</option><option value="da" translate="no">Dansk</option><option value="fi" translate="no">Suomi</option><option value="cs" translate="no">Čeština</option><option value="hu" translate="no">Magyar</option><option value="he" translate="no">עברית</option><option value="ja" translate="no">日本語</option><option value="ko" translate="no">한국어</option><option value="vi" translate="no">Tiếng Việt</option><option value="th" translate="no">ไทย</option><option value="id" translate="no">Bahasa Indonesia</option><option value="ms" translate="no">Bahasa Melayu</option><option value="tl" translate="no">Filipino</option><option value="sw" translate="no">Kiswahili</option><option value="ha" translate="no">Hausa</option><option value="yo" translate="no">Yorùbá</option><option value="ig" translate="no">Igbo</option><option value="am" translate="no">አማርኛ</option><option value="so" translate="no">Soomaali</option><option value="zu" translate="no">isiZulu</option><option value="af" translate="no">Afrikaans</option><option value="ln" translate="no">Lingála</option><option value="ff" translate="no">Fulfulde</option><option value="wo" translate="no">Wolof</option><option value="mg" translate="no">Malagasy</option><option value="rw" translate="no">Kinyarwanda</option><option value="ta" translate="no">தமிழ்</option><option value="te" translate="no">తెలుగు</option><option value="ne" translate="no">नेपाली</option><option value="my" translate="no">မြန်မာ</option><option value="km" translate="no">ខ្មែរ</option></select>
 <p class="mini">Traduction automatique par Google : elle peut contenir des erreurs. Pour vous connecter à votre compte, revenez sur le site normal.</p>
 <h3>🎨 Thème</h3><div class="themes"><button type="button" data-choix="marine"><i style="background:linear-gradient(135deg,#13213a 50%,#19d3ae 50%,#19d3ae 75%,#d4ff3f 75%)"></i>Nuit marine</button><button type="button" data-choix="or"><i style="background:linear-gradient(135deg,#0d0d0f 50%,#f5c542 50%,#f5c542 75%,#ffe08a 75%)"></i>Noir et or</button><button type="button" data-choix="stade"><i style="background:linear-gradient(135deg,#0b2118 50%,#3ddc84 50%,#3ddc84 75%,#eaff6b 75%)"></i>Vert stade</button><button type="button" data-choix="neon"><i style="background:linear-gradient(135deg,#1a1030 50%,#c77dff 50%,#c77dff 75%,#5ef2ff 75%)"></i>Violet néon</button><button type="button" data-choix="clair"><i style="background:linear-gradient(135deg,#f3f5f9 50%,#0b7a63 50%,#0b7a63 75%,#1d4ed8 75%)"></i>Clair</button></div>
+<h3>⬇ Application</h3>
+<p class="mini">Installez AKRPRONOS sur l’écran d’accueil pour l’ouvrir comme une app, hors navigateur.</p>
+<button type="button" id="p-install" style="width:100%;background:var(--teal);color:var(--ink);border:0;font-weight:800;padding:14px;margin-bottom:8px">⬇ Télécharger l’application</button>
+<p class="mini" id="p-install-info" role="status"></p>
 </div></div>
 <style>
 #ouvre-param{background:none;border:1px solid var(--line);padding:8px 10px;font-size:1.2rem;line-height:1}
@@ -1054,6 +1089,19 @@ $("c-hors").onsubmit=e=>{e.preventDefault();entrer("connexion")};
 const montrer=o=>{panneau.hidden=!o;document.body.style.overflow=o?"hidden":""};
 $("ouvre-param").onclick=()=>{profil();montrer(true)};
 $("ferme-param").onclick=()=>montrer(false);
+const btnInst=$("p-install");
+if(btnInst)btnInst.onclick=async()=>{
+ const info=$("p-install-info");
+ if(matchMedia("(display-mode: standalone)").matches||navigator.standalone){
+  if(info)info.textContent="L’application est déjà installée sur cet appareil.";
+  return;
+ }
+ if(typeof window.akrInstallPrompt==="function"){
+  if(info)info.textContent="Ouverture de l’installation…";
+  await window.akrInstallPrompt();
+  if(info)info.textContent="";
+ }else if(info)info.textContent="Utilisez le menu du navigateur pour ajouter AKRPRONOS à l’écran d’accueil.";
+};
 panneau.onclick=e=>{
  if(e.target===panneau)return montrer(false);
  const b=e.target.closest("button");if(!b)return;
@@ -1185,7 +1233,7 @@ const D={
 "Les xG, les absences et la tactique ne sont pas fournis par nos données : vérifiez-les avant le match. Un carton rouge, un penalty ou une blessure peuvent tout changer. Parier comporte un risque de perte.":"Our data does not include xG, absences or tactics: check them before the match. A red card, a penalty or an injury can change everything. Betting carries a risk of loss.",
 "Autres matchs":"Other matches","⚽ Plus de football":"⚽ More football","Plus de football":"More football","Faites connaître AKRPRONOS":"Spread the word about AKRPRONOS","Partager sur WhatsApp":"Share on WhatsApp","Partager sur Telegram":"Share on Telegram",
 "Profitez de nos analyses et utilisez le code promo":"Enjoy our analyses and use the promo code","sur 1xBet.":"on 1xBet.","Parier comporte un risque de perte.":"Betting carries a risk of loss.",
-"Réservé aux plus de 18 ans seulement.":"For people over 18 only.","Créé par":"Created by","Installer AKRPRONOS sur votre écran d’accueil ?":"Add AKRPRONOS to your home screen?","Installer":"Install","Plus tard":"Later",
+"Réservé aux plus de 18 ans seulement.":"For people over 18 only.","Créé par":"Created by","Installer AKRPRONOS sur votre écran d’accueil ?":"Add AKRPRONOS to your home screen?","Installer AKRPRONOS sur votre écran d’accueil pour un accès rapide, comme une application.":"Install AKRPRONOS on your home screen for quick access, like an app.","Installer":"Install","⬇ Télécharger":"⬇ Download","⬇ Télécharger l’application":"⬇ Download the app","Plus tard":"Later","Application":"App","Installez AKRPRONOS sur l’écran d’accueil pour l’ouvrir comme une app, hors navigateur.":"Install AKRPRONOS on the home screen to open it like an app, outside the browser.","L’application est déjà installée sur cet appareil.":"The app is already installed on this device.",
 "Accueil":"Home","Direct":"Live","Pronos":"Picks","Favoris":"Favourites","Méthode":"Method",
 "⚙️ Paramètres":"⚙️ Settings","👤 Mon compte":"👤 My account","Invité":"Guest","Pseudo":"Username","Mot de passe (6 caractères minimum)":"Password (at least 6 characters)","J’ai 18 ans ou plus (pour créer un compte)":"I am 18 or older (to create an account)",
 "Se connecter":"Log in","🌐 Autres langues…":"🌐 Other languages…","Autres langues":"Other languages","Traduction automatique par Google : elle peut contenir des erreurs. Pour vous connecter à votre compte, revenez sur le site normal.":"Automatic translation by Google: it may contain mistakes. To log in to your account, return to the normal site.","Créer mon compte":"Create my account","Aucun e-mail demandé : un mot de passe oublié ne peut pas être récupéré. N’utilisez pas celui de votre compte 1xBet ou Mobile Money.":"No e-mail needed, so a forgotten password cannot be recovered. Do not reuse your 1xBet or Mobile Money password.",
