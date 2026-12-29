@@ -231,7 +231,9 @@ async function sports(url, env) {
     ];
     if (s === "foot") essais.push(async () => (await footApi(env, j)).map(footDeSportApi));
     if (s === "basket") essais.push(async () => (await basketApi(env, j)).map(basketDeSportApi));
-    const liste = await relais(...essais);
+    let liste = await relais(...essais);
+    // dedupeMatchs est défini plus bas : disponible à l'exécution de la requête
+    if (typeof dedupeMatchs === "function") liste = dedupeMatchs(liste);
     const rang = x => x.pays === "Cameroon" ? 0 : x.pays === "World" ? 1 : /NBA|Euroleague/i.test(x.ligue) ? 2 : 3;
     liste.sort((a, b) => rang(a) - rang(b) || String(a.debut).localeCompare(String(b.debut)));
     const data = { matches: liste.slice(0, 1000) };
@@ -307,16 +309,17 @@ async function basket(env, d) {
       if (new Date(m.debut) > Date.now() && rangs[m.code])
         m.prono = estimer(rangs[m.code].get(m.domId), rangs[m.code].get(m.extId));
     }
-    return Response.json({ matches });
+    return Response.json({ matches: typeof dedupeMatchs === "function" ? dedupeMatchs(matches) : matches });
   } catch (e) {
     // SportAPI bloqué : on affiche les matchs d'API-Sports, sans pronostics
     try {
       const lots = [await apiSports(env, "basket", d)];
-      const matches = lots.flat().map(x => {
+      let matches = lots.flat().map(x => {
         const m = deApiSports(x, "basket");
         return { ...m, statut: m.etat, direct: /^(Q[1-4]|OT|BT|HT)$/.test(m.etat) };
       });
       matches.sort((a, b) => /^NBA$/i.test(b.ligue) - /^NBA$/i.test(a.ligue));
+      if (typeof dedupeMatchs === "function") matches = dedupeMatchs(matches);
       return Response.json({ matches: matches.slice(0, 150) });
     } catch (e2) {
       return Response.json({ erreur: e.message + " / " + e2.message }, { status: 502 });
@@ -374,13 +377,43 @@ function analyserAutre(dom, ext) {
     exacts: scores.sort((x, y) => y[1] - x[1]).slice(0, 3).map(([s, p]) => [s, pc(p)]), dom: d.stats, ext: e.stats };
 }
 
+// Noms d'équipes normalisés pour dédoublonner (Blackburn ≈ Blackburn Rovers)
+const normNom = s => String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+  .replace(/\b(fc|cf|sc|afc|united|city|town|rovers|athletic|hotspur|wanderers|albion|club)\b/g, "")
+  .replace(/[^a-z0-9]/g, "");
+const cleMatch = m => {
+  const d = m.debut || m.utcDate || "";
+  let j = "";
+  try { j = d ? new Date(d).toISOString().slice(0, 10) : ""; } catch (e) {}
+  return normNom(m.dom) + "|" + normNom(m.ext) + "|" + j;
+};
+const dedupeMatchs = liste => {
+  const map = new Map();
+  for (const m of liste) {
+    const k = cleMatch(m);
+    const prev = map.get(k);
+    if (!prev) { map.set(k, m); continue; }
+    map.set(k, {
+      ...prev, ...m,
+      main: prev.main || m.main,
+      prono: m.prono || prev.prono,
+      sd: m.sd != null ? m.sd : prev.sd,
+      se: m.se != null ? m.se : prev.se,
+      domLogo: m.domLogo || prev.domLogo,
+      extLogo: m.extLogo || prev.extLogo
+    });
+  }
+  return [...map.values()];
+};
+
 async function autres(env, d) {
   try {
     const liste = (await footApi(env, d)).filter(x => !estPrincipal(x.league_geo, x.league_name));
-    // Jours passés : les résultats seulement, jamais de pronostic après coup
-    if (d < 0) return Response.json({ matches: liste.filter(x => ["FT", "AET", "PENS"].includes(x.status)).slice(0, 120)
+    const finisDuJour = () => liste.filter(x => ["FT", "AET", "PENS"].includes(x.status)).slice(0, 120)
       .map(x => ({ debut: utc(x.kickoff_utc), ligue: x.league_name, pays: x.league_geo || "", dom: x.home_team, domLogo: x.home_logo,
-        ext: x.away_team, extLogo: x.away_logo, sd: x.home_score, se: x.away_score })) });
+        ext: x.away_team, extLogo: x.away_logo, sd: x.home_score, se: x.away_score }));
+    // Jours passés : les résultats seulement, jamais de pronostic après coup
+    if (d < 0) return Response.json({ matches: dedupeMatchs(finisDuJour()) });
     const avenir = liste.filter(x => x.status === "Scheduled" && new Date(utc(x.kickoff_utc)) > Date.now());
     const compte = new Map();
     for (const x of avenir) compte.set(x.league_id, (compte.get(x.league_id) || 0) + 1);
@@ -399,7 +432,8 @@ async function autres(env, d) {
       if (prono) matches.push({ debut: utc(x.kickoff_utc), ligue: x.league_name, pays: x.league_geo || "",
         dom: x.home_team, domLogo: x.home_logo, ext: x.away_team, extLogo: x.away_logo, prono });
     }
-    return Response.json({ matches: matches.slice(0, 120) });
+    // Aujourd'hui : aussi les matchs terminés, dédupliqués avec les avenirs
+    return Response.json({ matches: dedupeMatchs([...matches, ...finisDuJour()]).slice(0, 200) });
   } catch (e) {
     return Response.json({ erreur: e.message }, { status: 502 });
   }
@@ -418,9 +452,13 @@ async function direct(env) {
       },
       async () => (await apiSports(env, "foot", 0)).map(x => ({ ...deApiSports(x, "foot"), minute: x.fixture.status.elapsed }))
     );
-    const matches = data.filter(m => enCours(m.etat) && !estPrincipal(m.pays, m.ligue)).slice(0, 100);
-    const prochains = data.filter(m => m.etat === "NS" && new Date(m.debut) > Date.now())
+    let matches = data.filter(m => enCours(m.etat) && !estPrincipal(m.pays, m.ligue)).slice(0, 100);
+    let prochains = data.filter(m => m.etat === "NS" && new Date(m.debut) > Date.now())
       .sort((a, b) => String(a.debut).localeCompare(String(b.debut))).slice(0, 10);
+    if (typeof dedupeMatchs === "function") {
+      matches = dedupeMatchs(matches);
+      prochains = dedupeMatchs(prochains);
+    }
     return Response.json({ matches, prochains });
   } catch (e) {
     return Response.json({ erreur: e.message }, { status: 502 });
@@ -564,8 +602,21 @@ async function mettreAJour(env, quand) {
   // Règle d'honnêteté : un pronostic n'est écrit ou modifié qu'AVANT le coup d'envoi
   const noter = (k, x) => { if (new Date(x.debut) > Date.now()) carnet[k] = x; };
   const finir = (k, h, a) => {
+    if (h == null || a == null) return;
     const x = carnet[k];
-    if (x && h != null && a != null && new Date(x.debut) < Date.now()) x.score = [Number(h), Number(a)];
+    if (x && !x.score && new Date(x.debut) < Date.now()) x.score = [Number(h), Number(a)];
+    // Aussi les clés proches (Blackburn vs Blackburn Rovers)
+    const parts = String(k).split("|");
+    if (parts.length >= 4) {
+      const [, dom, ext, jour] = parts;
+      for (const [ck, cx] of Object.entries(carnet)) {
+        if (cx.score || ck === k) continue;
+        const cp = ck.split("|");
+        if (cp.length < 4 || cp[3] !== jour) continue;
+        if (normNom(cp[1]) === normNom(dom) && normNom(cp[2]) === normNom(ext) && new Date(cx.debut) < Date.now())
+          cx.score = [Number(h), Number(a)];
+      }
+    }
   };
   const tour = Math.floor(quand / 600000), tache = tour % 4, rang = Math.floor(tour / 4);
 
@@ -722,6 +773,7 @@ async function scoresJour(env, s, d) {
     } catch (e) { complet = false; }
   }
   if (!liste.length && !complet) throw new Error("fournisseurs indisponibles");
+  liste = dedupeMatchs(liste);
   liste.sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0) || String(a.debut).localeCompare(String(b.debut)));
   const data = { matches: liste.slice(0, 1000), complet };
   // Enregistré pour de bon quand la journée est complète et qu'aucun match n'est encore en cours
