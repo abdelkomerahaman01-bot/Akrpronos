@@ -172,6 +172,31 @@ button:active,.onglets button:active,#menu a:active,.part:active,a.main:active{t
 </style>
 </head>
 <body>
+
+<script>
+/* Logos unifiés : URL officielle si dispo, sinon badge initiales + nom toujours visible */
+window.akrLogo=function(url,nom,taille){
+ taille=taille||48;
+ const t=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+ const n=String(nom||"").trim()||"?";
+ if(/^https:\/\//i.test(url||"")){
+  return `<img src="${t(url)}" alt="${t(n)}" width="${taille}" height="${taille}" loading="lazy" decoding="async" onerror="window.akrLogoFallback&&window.akrLogoFallback(this)">`;
+ }
+ const mots=n.replace(/[^\p{L}\p{N} ]/gu," ").split(/\s+/).filter(Boolean);
+ const ini=(mots.length>1?mots[0][0]+mots[mots.length-1][0]:(mots[0]||"?").slice(0,2)).toUpperCase();
+ let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%360;
+ const cls=taille<=28?"lbadge":"tbadge";
+ return `<span class="${cls}" style="background:hsl(${h} 55% 40%);width:${taille}px;height:${taille}px;font-size:${Math.max(9,Math.round(taille*.32))}px" aria-hidden="true">${t(ini)}</span>`;
+};
+window.akrLogoFallback=function(img){
+ const nom=img.getAttribute("alt")||"?";
+ const w=img.width||40;
+ const tmp=document.createElement("div");
+ tmp.innerHTML=window.akrLogo("",nom,w);
+ img.replaceWith(tmp.firstChild);
+};
+</script>
+
 <div id="top"></div><div id="charge"></div>
 <div id="intro" style="position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px">
 <div class="anim" role="img" aria-label="AKRPRONOS"><span class="ballon" aria-hidden="true">⚽</span><b aria-hidden="true">AKR</b><i aria-hidden="true"><span style="animation-delay:0.70s">P</span><span style="animation-delay:0.81s">R</span><span style="animation-delay:0.92s">O</span><span style="animation-delay:1.03s">N</span><span style="animation-delay:1.14s">O</span><span style="animation-delay:1.25s">S</span></i></div>
@@ -523,7 +548,7 @@ document.addEventListener("click",e=>{
  document.querySelectorAll(".card .fav").forEach(x=>{const on=favoris.has(x.dataset.t);x.textContent=(on?"★ ":"☆ ")+x.dataset.t;x.setAttribute("aria-pressed",on)});
  voirFavoris();
 });
-const logo=t=>/^https:\/\//.test(t.crest||"")?`<img src="${esc(t.crest)}" alt="" width="48" height="48" loading="lazy" onerror="this.style.visibility='hidden'">`:"";
+const logo=t=>window.akrLogo(t.crest,t.shortName||t.name,48);
 function carte(m){
  const s=score(m),a=["TIMED","SCHEDULED"].includes(m.status)?auto[m.id]:null,p=prono(m),fini=m.status==="FINISHED";
  const live=["IN_PLAY","PAUSED"].includes(m.status);
@@ -541,7 +566,7 @@ function grouper(l){
  for(const m of l){const k=m.competition.name;g.has(k)||g.set(k,[]);g.get(k).push(m)}
  return [...g].sort((a,b)=>rangC(a[1][0].competition)-rangC(b[1][0].competition)).map(([k,x])=>{
   const e=x[0].competition.emblem;
-  return `<h3 class="champ">${/^https:\/\//.test(e||"")?`<img src="${esc(e)}" alt="" width="24" height="24" onerror="this.remove()">`:""}${esc(k)} <small>${x.length}</small></h3>${x.sort((a,b)=>a.utcDate.localeCompare(b.utcDate)).map(carte).join("")}`;
+  return `<h3 class="champ">${window.akrLogo(e,k,24)}${esc(k)} <small>${x.length}</small></h3>${x.sort((a,b)=>a.utcDate.localeCompare(b.utcDate)).map(carte).join("")}`;
  }).join("");
 }
 window.jourSel=0;
@@ -755,12 +780,12 @@ tick();
 (()=>{
 const sportDe={basket:"basket",plus:"foot"},donnees={};
 const texte=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const image=u=>/^https:\/\//.test(u||"")?`<img src="${texte(u)}" alt="" width="48" height="48" loading="lazy" onerror="this.style.visibility='hidden'">`:"";
+const image=(u,nom)=>window.akrLogo(u,nom||"",48);
 function carte(m){
  const avenir=m.etat==="NS",fini=["FT","AET","PEN","AOT","AP"].includes(m.etat),annule=["PST","CANC","ABD","POST","SUSP"].includes(m.etat);
  const heure=new Date(m.debut).toLocaleString(window.LOC,{timeZone:"Africa/Douala",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
  const etat=fini?"Terminé":annule?"Reporté / annulé":avenir||m.etat==="TBD"?heure:"En cours";
- return `<article class="card"><div class="top"><span>${texte(m.ligue)} · ${texte(m.pays)}</span><span>${etat}</span></div><div class="affiche"><div>${image(m.domLogo)}<span>${texte(m.dom)}</span></div><b>${m.sd!=null&&m.se!=null?texte(m.sd)+" - "+texte(m.se):"–"}</b><div>${image(m.extLogo)}<span>${texte(m.ext)}</span></div></div>${avenir?`<p class="rebours" data-debut="${texte(m.debut)}"></p>`:""}</article>`;
+ return `<article class="card"><div class="top"><span>${texte(m.ligue)} · ${texte(m.pays)}</span><span>${etat}</span></div><div class="affiche"><div>${image(m.domLogo,m.dom)}<span>${texte(m.dom)}</span></div><b>${m.sd!=null&&m.se!=null?texte(m.sd)+" - "+texte(m.se):"–"}</b><div>${image(m.extLogo,m.ext)}<span>${texte(m.ext)}</span></div></div>${avenir?`<p class="rebours" data-debut="${texte(m.debut)}"></p>`:""}</article>`;
 }
 function afficher(id){
  const el=document.getElementById(id),q=el.querySelector(".chercher").value.toLowerCase(),d=donnees[id];
@@ -799,7 +824,7 @@ main.basket #pautres,main.basket #list,main.basket #bientot,main.basket .pfoot{d
 const zone=document.getElementById("pbasket"),main=document.querySelector("main");
 const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const n=v=>Number(v)||0;
-const img=u=>/^https:\/\//.test(u||"")?`<img src="${t(u)}" alt="" width="48" height="48" loading="lazy" onerror="this.style.visibility='hidden'">`:"";
+const img=(u,nom)=>window.akrLogo(u,nom||"",48);
 const barre=(nom,v)=>`<div class="pb"><span>${nom}</span><i><u style="width:${n(v)}%"></u></i><b>${n(v)} %</b></div>`;
 function carte(m){
  const debut=new Date(m.debut),avenir=debut>Date.now(),reporte=/postpon|cancel|susp/i.test(m.statut),p=m.prono;
@@ -808,7 +833,7 @@ function carte(m){
  const signal=p&&Math.max(p.p1,p.p2)>=65?`Victoire ${t(p.p1>p.p2?m.dom:m.ext)} (${Math.max(p.p1,p.p2)} %)`:"Match indécis, pas de signal";
  const an=p?`<div class="pick"><span>Signal auto</span><span><b>${signal}</b></span></div><details class="an"><summary>Voir l’analyse détaillée</summary>${barre(t(m.dom),p.p1)}${barre(t(m.ext),p.p2)}
 <table><tr><th></th><th>${t(m.dom)}</th><th>${t(m.ext)}</th></tr><tr><td>Victoires / défaites</td><td>${n(p.dom.v)} / ${n(p.dom.d)}</td><td>${n(p.ext.v)} / ${n(p.ext.d)}</td></tr><tr><td>Classement</td><td>${n(p.dom.rang)||"—"}</td><td>${n(p.ext.rang)||"—"}</td></tr>${p.total?`<tr><td>Points attendus</td><td>${n(p.xd)}</td><td>${n(p.xe)}</td></tr>`:""}</table>${p.total?`<p>Total de points attendu : environ <b>${n(p.total)}</b></p>`:""}<p class="mini">Estimation à partir du classement. Blessures et absences non prises en compte. Aucun gain garanti.</p></details>`:"";
- return `<article class="card"><div class="top"><span>${t(m.ligue)}</span><span>${etat}</span></div><div class="affiche"><div>${img(m.domLogo)}<span>${t(m.dom)}</span></div><b>${mid}</b><div>${img(m.extLogo)}<span>${t(m.ext)}</span></div></div>${avenir&&!reporte?`<p class="rebours" data-debut="${t(m.debut)}"></p>`:""}${an}</article>`;
+ return `<article class="card"><div class="top"><span>${t(m.ligue)}</span><span>${etat}</span></div><div class="affiche"><div>${img(m.domLogo,m.dom)}<span>${t(m.dom)}</span></div><b>${mid}</b><div>${img(m.extLogo,m.ext)}<span>${t(m.ext)}</span></div></div>${avenir&&!reporte?`<p class="rebours" data-debut="${t(m.debut)}"></p>`:""}${an}</article>`;
 }
 const grouper=l=>{const g=new Map();for(const m of l){g.has(m.ligue)||g.set(m.ligue,[]);g.get(m.ligue).push(m)}
  return [...g].sort((a,b)=>/nba/i.test(b[0])-/nba/i.test(a[0])||a[0].localeCompare(b[0])).map(([k,x])=>`<h3 class="champ">${t(k)} <small>${x.length}</small></h3>${x.sort((a,b)=>a.debut.localeCompare(b.debut)).map(carte).join("")}`).join("")};
@@ -842,14 +867,14 @@ document.querySelectorAll("#pronos .onglets button").forEach(b=>b.onclick=()=>{
 const zone=document.getElementById("pautres");
 const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const n=v=>Number(v)||0;
-const img=u=>/^https:\/\//.test(u||"")?`<img src="${t(u)}" alt="" width="48" height="48" loading="lazy" onerror="this.style.visibility='hidden'">`:"";
+const img=(u,nom)=>window.akrLogo(u,nom||"",48);
 const barre=(nom,v)=>`<div class="pb"><span>${nom}</span><i><u style="width:${n(v)}%"></u></i><b>${n(v)} %</b></div>`;
 function carte(m){
  const p=m.prono,d=t(m.dom),e=t(m.ext);
  const signal=!p?"":p.p1>=55?`Victoire ${d} (${n(p.p1)} %)`:p.p2>=55?`Victoire ${e} (${n(p.p2)} %)`:p.o25>=55?`Plus de 2,5 buts (${n(p.o25)} %)`:p.o15>=70?`Plus de 1,5 but (${n(p.o15)} %)`:"Match indécis, pas de signal";
  const quand=new Date(m.debut).toLocaleString(window.LOC,{timeZone:"Africa/Douala",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
- if(!p)return `<article class="card"><div class="top"><span>${t(m.ligue)}</span><span>Terminé</span></div><div class="affiche"><div>${img(m.domLogo)}<span>${d}</span></div><b>${n(m.sd)} - ${n(m.se)}</b><div>${img(m.extLogo)}<span>${e}</span></div></div></article>`;
- return `<article class="card"><div class="top"><span>${t(m.ligue)}</span><span>${quand}</span></div><div class="affiche"><div>${img(m.domLogo)}<span>${d}</span></div><b>–</b><div>${img(m.extLogo)}<span>${e}</span></div></div><p class="rebours" data-debut="${t(m.debut)}"></p><div class="pick"><span>Signal auto</span><span><b>${signal}</b></span></div>
+ if(!p)return `<article class="card"><div class="top"><span>${t(m.ligue)}</span><span>Terminé</span></div><div class="affiche"><div>${img(m.domLogo,d)}<span>${d}</span></div><b>${n(m.sd)} - ${n(m.se)}</b><div>${img(m.extLogo,e)}<span>${e}</span></div></div></article>`;
+ return `<article class="card"><div class="top"><span>${t(m.ligue)}</span><span>${quand}</span></div><div class="affiche"><div>${img(m.domLogo,d)}<span>${d}</span></div><b>–</b><div>${img(m.extLogo,e)}<span>${e}</span></div></div><p class="rebours" data-debut="${t(m.debut)}"></p><div class="pick"><span>Signal auto</span><span><b>${signal}</b></span></div>
 <details class="an"><summary>Voir l’analyse détaillée</summary><h3>Probabilités</h3>${barre(d,p.p1)}${barre("Match nul",p.pn)}${barre(e,p.p2)}${barre("Plus de 1,5 but",p.o15)}${barre("Plus de 2,5 buts",p.o25)}${barre("Les deux marquent",p.btts)}
 <h3>Scores exacts possibles</h3><p>${p.exacts.map(x=>`${t(x[0])} (${n(x[1])} %)`).join("<br>")}</p>
 <h3>Statistiques</h3><table><tr><th></th><th>${d}</th><th>${e}</th></tr><tr><td>Forme</td><td>${t(p.dom.forme)||"—"}</td><td>${t(p.ext.forme)||"—"}</td></tr><tr><td>Classement</td><td>${n(p.dom.rang)}</td><td>${n(p.ext.rang)}</td></tr><tr><td>Points</td><td>${n(p.dom.pts)}</td><td>${n(p.ext.pts)}</td></tr><tr><td>Buts marqués / match</td><td>${n(p.dom.bp)}</td><td>${n(p.ext.bp)}</td></tr><tr><td>Buts encaissés / match</td><td>${n(p.dom.bc)}</td><td>${n(p.ext.bc)}</td></tr></table>
@@ -881,7 +906,7 @@ addEventListener("jour",charger);charger();
 (()=>{
 const zone=document.getElementById("plive"),main=document.querySelector("main");
 const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const img=u=>/^https:\/\//.test(u||"")?`<img src="${t(u)}" alt="" width="48" height="48" loading="lazy" onerror="this.style.visibility='hidden'">`:"";
+const img=(u,nom)=>window.akrLogo(u,nom||"",48);
 const chrono=m=>{
  if(m==null||m==="")return "En cours";
  if(m==="HT"||m==="Mi-temps")return '<span class="chrono"><i></i> Mi-temps</span>';
@@ -893,7 +918,7 @@ function carte(m,direct){
  const quand=direct?(m.etat==="HT"||m.minute==="HT"?"Mi-temps":m.minute!=null?chrono(m.minute):"En cours"):new Date(m.debut).toLocaleTimeString(window.LOC,{timeZone:"Africa/Douala",hour:"2-digit",minute:"2-digit"});
  const score=direct&&m.sd!=null&&m.se!=null?t(m.sd)+" - "+t(m.se):"—";
  const id=m.id!=null?` data-id="${t(m.id)}"`:"";
- return `<article class="card"${id} data-dom="${t(m.dom)}" data-ext="${t(m.ext)}"><div class="top"><span>${t(m.ligue)}${m.pays?" · "+t(m.pays):""}</span><span>${quand}</span></div><div class="affiche"><div>${img(m.domLogo)}<span>${t(m.dom)}</span></div><b>${score}</b><div>${img(m.extLogo)}<span>${t(m.ext)}</span></div></div>${direct?"":`<p class="rebours" data-debut="${t(m.debut)}"></p>`}${direct&&m.id!=null?`<button type="button" class="voir-plus" data-ouvrir>Voir plus · buteurs & terrain</button><div class="detail-live" hidden></div>`:""}</article>`;
+ return `<article class="card"${id} data-dom="${t(m.dom)}" data-ext="${t(m.ext)}"><div class="top"><span>${t(m.ligue)}${m.pays?" · "+t(m.pays):""}</span><span>${quand}</span></div><div class="affiche"><div>${img(m.domLogo,m.dom)}<span>${t(m.dom)}</span></div><b>${score}</b><div>${img(m.extLogo,m.ext)}<span>${t(m.ext)}</span></div></div>${direct?"":`<p class="rebours" data-debut="${t(m.debut)}"></p>`}${direct&&m.id!=null?`<button type="button" class="voir-plus" data-ouvrir>Voir plus · buteurs & terrain</button><div class="detail-live" hidden></div>`:""}</article>`;
 }
 function terrainHTML(lineups,ballon){
  if(!lineups||!lineups.length)return '<p class="mini">Compositions non disponibles.</p>';
@@ -1135,7 +1160,7 @@ if(lire("jeton",""))appel({action:"lire",pseudo:lire("pseudo",""),jeton:lire("je
 (()=>{
 const $=id=>document.getElementById(id),TZ="Africa/Douala";
 const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const img=u=>/^https:\/\//.test(u||"")?`<img src="${t(u)}" alt="" loading="lazy" onerror="this.remove()">`:"";
+const img=(u,nom)=>window.akrLogo(u,nom||"",22);
 let sport="foot",choisi=0;const garde={};
 const date=(n,o)=>new Date(Date.now()+n*86400000).toLocaleDateString(window.LOC,{timeZone:TZ,...o});
 const nomJour=n=>({"-1":"Hier","0":"Aujourd’hui","1":"Demain","2":"Après-demain"})[n]||date(n,{weekday:"short",day:"numeric",month:"short"});
@@ -1144,7 +1169,7 @@ barre.innerHTML=Array.from({length:15},(_,i)=>i-7).map(n=>`<button type="button"
 function ligne(m){
  const heure=m.etat==="direct"?'<span class="vif">Direct</span>':m.etat==="fini"?"Fin":m.etat==="reporte"?"Reporté":new Date(m.debut).toLocaleTimeString(window.LOC,{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
  const s=v=>(m.etat==="fini"||m.etat==="direct")&&v!=null?t(v):"–";
- return `<div class="sc"><time>${heure}</time><span>${img(m.domLogo)}${t(m.dom)}</span><b>${s(m.sd)}</b><span>${img(m.extLogo)}${t(m.ext)}</span><b>${s(m.se)}</b></div>`;
+ return `<div class="sc"><time>${heure}</time><span>${img(m.domLogo,m.dom)}${t(m.dom)}</span><b>${s(m.sd)}</b><span>${img(m.extLogo,m.ext)}${t(m.ext)}</span><b>${s(m.se)}</b></div>`;
 }
 function dessiner(){
  const g=garde[sport+choisi];if(!g||!g.matches)return;
@@ -1195,6 +1220,10 @@ const noter=d=>{
   const c=m.competition;
   if(c&&sur(c.emblem))logos[c.name]=c.emblem;
   if(m.ligue&&sur(m.ligueLogo))logos[m.ligue]=m.ligueLogo;
+  if(m.dom&&sur(m.domLogo))logos[m.dom]=m.domLogo;
+  if(m.ext&&sur(m.extLogo))logos[m.ext]=m.extLogo;
+  if(m.homeTeam?.name&&sur(m.homeTeam.crest))logos[m.homeTeam.shortName||m.homeTeam.name]=m.homeTeam.crest;
+  if(m.awayTeam?.name&&sur(m.awayTeam.crest))logos[m.awayTeam.shortName||m.awayTeam.name]=m.awayTeam.crest;
  }
 };
 const vraiFetch=window.fetch.bind(window);
@@ -1315,7 +1344,16 @@ document.querySelectorAll("[data-lang]").forEach(b=>{
 });
 })();
 </script>
-<style>.lbadge{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font:800 .7rem/1 var(--body);flex:none;margin-right:8px;vertical-align:middle;letter-spacing:0}.champ img{vertical-align:middle;margin-right:8px;flex:none}.champ .lbadge,.champ img{margin-right:8px}</style>
+<style>
+.lbadge{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font:800 .7rem/1 var(--body);flex:none;letter-spacing:0;text-transform:uppercase}
+.tbadge{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;color:#fff;font:800 .75rem/1 var(--body);flex:none;letter-spacing:0;text-transform:uppercase;box-shadow:0 1px 4px #0005}
+.champ img,.champ .lbadge{vertical-align:middle;margin-right:8px;flex:none}
+.affiche img,.affiche .tbadge{width:40px;height:40px;object-fit:contain;flex:none;background:#fff;border-radius:50%;padding:2px}
+.affiche .tbadge{padding:0}
+.sc img,.sc .tbadge{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:6px;border-radius:50%;background:#fff}
+.sc .tbadge{width:22px;height:22px;font-size:.55rem;display:inline-grid;vertical-align:middle;margin-right:6px}
+.nom-eq{display:inline}
+</style>
 <style>#p-langue{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:12px;font-size:1rem;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px}</style>
 <script>
 document.getElementById("p-langue").onchange=e=>{
