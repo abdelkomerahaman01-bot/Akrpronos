@@ -223,39 +223,49 @@ const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const libelle=x=>({"1":"Victoire "+x.dom,"2":"Victoire "+x.ext,"N":"Match nul","+1.5":"Plus de 1,5 but","+2.5":"Plus de 2,5 buts"})[x.pari]||x.pari;
 const bilan=(titre,l)=>{const f=l.filter(x=>x.score),g=f.filter(reussi).length;
  return `<h3>${titre}</h3><div class="bil"><div><b>${g}</b>Gagnés</div><div><b>${f.length-g}</b>Perdus</div><div><b>${l.length-f.length}</b>En attente</div><div><b>${f.length?Math.round(g*100/f.length)+" %":"—"}</b>Réussite</div></div>`};
+let choisi=0;
+const dateJour=n=>jour(Date.now()+n*86400000);
+const nomJour=n=>({"-1":"Hier","0":"Aujourd’hui","1":"Demain","2":"Après-demain"})[n]||new Date(Date.now()+n*86400000).toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"short",day:"numeric",month:"short"});
+const ligne=x=>{const etat=x.score?(reussi(x)?'<span class="ok">✅ Gagné</span>':'<span class="ko">❌ Perdu</span>'):"⏳ En attente";
+ return `<article class="card"><div class="top"><span>${x.sport==="b"?"🏀":"⚽"} ${t(x.ligue)}</span><span>${etat}</span></div><p class="duel"><b>${t(x.dom)}</b> ${x.score?x.score[0]+" - "+x.score[1]:"–"} <b>${t(x.ext)}</b></p><p class="mini">Pronostic : ${t(libelle(x))} · ${new Date(x.debut).toLocaleTimeString("fr-FR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}</p></article>`};
 window.voirEval=()=>{
  const zone=document.getElementById("eval");if(!zone)return;
- const l=Object.values(carnet).sort((a,b)=>b.debut.localeCompare(a.debut)),auj=jour(Date.now());
- const ouverts=new Set([...zone.querySelectorAll("details[open]")].map(d=>d.dataset.j)),jours={};
- l.filter(x=>jour(x.debut)<=auj).forEach(x=>(jours[jour(x.debut)]??=[]).push(x));
- const ligne=x=>{const etat=x.score?(reussi(x)?'<span class="ok">✅ Gagné</span>':'<span class="ko">❌ Perdu</span>'):"⏳ En attente";
-  return `<article class="card"><div class="top"><span>${x.sport==="b"?"🏀":"⚽"} ${t(x.ligue)}</span><span>${etat}</span></div><p class="duel"><b>${t(x.dom)}</b> ${x.score?x.score[0]+" - "+x.score[1]:"–"} <b>${t(x.ext)}</b></p><p class="mini">Pronostic : ${t(libelle(x))}</p></article>`};
- zone.innerHTML=`<button type="button" id="evaluer">🔄 Évaluer les pronostics</button>`+bilan("Aujourd’hui",jours[auj]||[])+bilan("7 derniers jours",l.filter(x=>jour(x.debut)<=auj))+
-  (Object.keys(jours).sort().reverse().map(j=>`<details data-j="${j}" ${j===auj||ouverts.has(j)?"open":""}><summary class="champ">${new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})} <small>${jours[j].length} ▾</small></summary>${jours[j].map(ligne).join("")}</details>`).join("")||'<p class="lead">Aucun pronostic noté pour le moment. Ils sont notés automatiquement avant les matchs.</p>')+
-  '<p class="mini">Seuls les pronostics vus sur ce téléphone avant le match sont comptés. Ceux des autres championnats sont évalués le lendemain.</p>';
+ const l=Object.values(carnet).sort((a,b)=>a.debut.localeCompare(b.debut)),auj=dateJour(0),date=dateJour(choisi);
+ const duJour=l.filter(x=>jour(x.debut)===date),passes=l.filter(x=>jour(x.debut)<=auj&&jour(x.debut)>=dateJour(-7));
+ zone.innerHTML=`<button type="button" id="evaluer">🔄 Évaluer les pronostics</button><div id="ejours">${Array.from({length:15},(_,i)=>i-7).map(n=>`<button type="button" data-e="${n}" aria-pressed="${n===choisi}">${nomJour(n)}</button>`).join("")}</div>`+
+  bilan(new Date(date+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"}),duJour)+
+  (duJour.map(ligne).join("")||`<p class="lead">${choisi<0?"Aucun pronostic enregistré pour ce jour sur ce téléphone.":"Aucun pronostic pour ce jour pour le moment."}</p>`)+
+  bilan("Total des 7 derniers jours",passes)+
+  '<p class="mini">Seuls les pronostics enregistrés sur ce téléphone avant le match sont comptés. Ceux des autres championnats sont évalués le lendemain.</p>';
+ const barre=zone.querySelector("#ejours");
+ setTimeout(()=>{const b=barre.querySelector('[aria-pressed="true"]');barre.scrollLeft=b.offsetLeft-barre.clientWidth/2+b.clientWidth/2},50);
 };
-let occupe=false;
+let occupe=false,encore=false;
 async function evaluer(){
- if(occupe)return;occupe=true;
+ if(occupe){encore=true;return}occupe=true;
  const b=document.getElementById("evaluer");if(b)b.textContent="Évaluation…";
  try{
   if(window.recharger)await window.recharger();
   const n=x=>Math.round((Date.parse(jour(x))-Date.parse(jour(Date.now())))/86400000);
   const attente=Object.entries(carnet).filter(([k,x])=>!x.score&&new Date(x.debut)<Date.now());
   const voulus=new Set();
+  if(choisi>=0){voulus.add("autres?d="+choisi);voulus.add("basket?d="+choisi)}
   for(const [k,x] of attente){const d=n(x.debut);if(d<-7)continue;if(k[0]==="a"&&d<0)voulus.add("autres?d="+d);if(k[0]==="b")voulus.add("basket?d="+d)}
   for(const v of voulus){
    try{const r=await fetch("/api/"+v);if(!r.ok)continue;(await r.json()).matches.forEach(m=>v[0]==="a"?window.noterAutre(m):window.noterBasket(m))}catch(e){}
   }
- }finally{occupe=false;window.voirEval()}
+ }finally{occupe=false;window.voirEval();if(encore){encore=false;evaluer()}}
 }
-document.addEventListener("click",e=>{if(e.target.id==="evaluer")evaluer()});
+document.addEventListener("click",e=>{
+ if(e.target.id==="evaluer")evaluer();
+ const b=e.target.closest("[data-e]");if(b){choisi=Number(b.dataset.e);window.voirEval();evaluer()}
+});
 addEventListener("hashchange",()=>{if(location.hash==="#resultats")evaluer()});
 addEventListener("load",()=>{window.voirEval();if(location.hash==="#resultats")evaluer()});
 sauver();
 })();
 </script>
-<style>#eval .bil{grid-template-columns:repeat(4,minmax(0,1fr))}#eval .bil div{padding:10px 2px;font-size:.72rem}#eval .bil b{font-size:1.4rem;white-space:nowrap}#eval .duel{margin:8px 0;text-align:center}#eval summary{cursor:pointer}#evaluer{width:100%}</style>
+<style>#eval .bil{grid-template-columns:repeat(4,minmax(0,1fr))}#eval .bil div{padding:10px 2px;font-size:.72rem}#eval .bil b{font-size:1.4rem;white-space:nowrap}#eval .duel{margin:8px 0;text-align:center}#ejours{display:flex;gap:6px;overflow-x:auto;padding:10px 0;position:relative}#ejours button{flex:none;background:var(--card);color:var(--fg);border:1px solid var(--line);padding:9px 12px;font-size:.8rem;white-space:nowrap}#ejours button[aria-pressed=true]{background:var(--teal);color:var(--ink);border-color:var(--teal);font-weight:800}#evaluer{width:100%}</style>
 <script>
 const $=id=>document.getElementById(id);
 const TZ="Africa/Douala";
