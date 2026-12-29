@@ -242,6 +242,24 @@ try{carnet=JSON.parse(localStorage.getItem("carnet"))||{}}catch(e){}
 const sauver=()=>{
  const limite=Date.now()-8*86400000;
  for(const k in carnet)if(new Date(carnet[k].debut)<limite)delete carnet[k];
+ // Compresse les doublons (Blackburn / Blackburn Rovers…)
+ try{
+  const keys=Object.keys(carnet);
+  for(let i=0;i<keys.length;i++){
+   for(let j=i+1;j<keys.length;j++){
+    const a=carnet[keys[i]],b=carnet[keys[j]];
+    if(!a||!b)continue;
+    if((a.sport==="b")!==(b.sport==="b"))continue;
+    if(!memeEquipe(a.dom,b.dom)||!memeEquipe(a.ext,b.ext))continue;
+    if(jour(a.debut)!==jour(b.debut))continue;
+    // Fusionne dans i, supprime j
+    const dom=String(a.dom).length>=String(b.dom).length?a.dom:b.dom;
+    const ext=String(a.ext).length>=String(b.ext).length?a.ext:b.ext;
+    carnet[keys[i]]={...a,...b,dom,ext,pari:a.pari||b.pari,score:a.score||b.score};
+    delete carnet[keys[j]];
+   }
+  }
+ }catch(e){}
  try{localStorage.setItem("carnet",JSON.stringify(carnet))}catch(e){}
 };
 // Un pronostic n'est noté qu'AVANT le coup d'envoi
@@ -274,8 +292,41 @@ window.finirMatch=(dom,ext,debut,hh,aa)=>{
   if(new Date(carnet[k].debut)<Date.now()){carnet[k].score=[Number(hh),Number(aa)];if(typeof sauver==="function")sauver()}
  }
 };
-window.noter=(k,x)=>{if(new Date(x.debut)>Date.now()){carnet[k]=x;sauver()}};
-window.finir=(k,h,a)=>{const x=carnet[k];if(x&&new Date(x.debut)<Date.now()){x.score=[Number(h),Number(a)];sauver()}};
+// Trouve une clé déjà présente pour le même match (noms proches)
+const cleProche=(dom,ext,debut,pref)=>{
+ const j=jour(debut);
+ for(const [k,x] of Object.entries(carnet)){
+  if(pref&&k[0]!==pref)continue;
+  if(memeEquipe(x.dom,dom)&&memeEquipe(x.ext,ext)&&jour(x.debut)===j)return k;
+ }
+ return null;
+};
+window.noter=(k,x)=>{
+ if(!(new Date(x.debut)>Date.now()))return;
+ const pref=k[0];
+ const exist=cleProche(x.dom,x.ext,x.debut,pref);
+ if(exist){
+  // Fusionne : garde le prono, préfère les noms les plus longs
+  const old=carnet[exist];
+  const dom=String(x.dom).length>=String(old.dom).length?x.dom:old.dom;
+  const ext=String(x.ext).length>=String(old.ext).length?x.ext:old.ext;
+  carnet[exist]={...old,...x,dom,ext,pari:x.pari||old.pari};
+  if(exist!==k&&carnet[k]&&exist!==k)delete carnet[k];
+ }else carnet[k]=x;
+ sauver();
+};
+window.finir=(k,h,a)=>{
+ let x=carnet[k];
+ if(!x){
+  // Cherche par noms proches
+  for(const [kk,y] of Object.entries(carnet)){
+   if(y.score)continue;
+   const parts=k.split("|");
+   if(parts.length>=3&&memeEquipe(y.dom,parts[1])&&memeEquipe(y.ext,parts[2])){x=y;k=kk;break}
+  }
+ }
+ if(x&&new Date(x.debut)<Date.now()){x.score=[Number(h),Number(a)];sauver()}
+};
 const cleAutre=m=>"a|"+m.dom+"|"+m.ext+"|"+jour(m.debut),cleBasket=m=>"b|"+m.dom+"|"+m.ext+"|"+jour(m.debut);
 window.noterAutre=m=>{
  const p=m.prono,k=cleAutre(m);
@@ -305,6 +356,28 @@ function tout(){
  for(const [k,x] of Object.entries(commun||{}))r[k]={...r[k],...x};
  return r;
 }
+// Fusionne les doublons du carnet (ex. Blackburn vs Blackburn Rovers)
+function dedupeCarnetList(liste){
+ if(!Array.isArray(liste)||!liste.length)return[];
+ const map=new Map();
+ for(const x of liste){
+  if(!x||!x.dom||!x.ext)continue;
+  let j="";try{j=jour(x.debut)}catch(e){j=String(x.debut||"").slice(0,10)}
+  const sport=x.sport==="b"?"b":"f";
+  const k=sport+"|"+normEquipe(x.dom)+"|"+normEquipe(x.ext)+"|"+j;
+  const prev=map.get(k);
+  if(!prev){map.set(k,x);continue}
+  // Garde la version la plus complète (score, noms plus longs, prono)
+  const nomPlusLong=(a,b)=>(String(a.dom).length+String(a.ext).length)>=(String(b.dom).length+String(b.ext).length)?a:b;
+  let m=nomPlusLong(prev,x);
+  m={...prev,...x,dom:m.dom,ext:m.ext,ligue:x.ligue||prev.ligue,pari:x.pari||prev.pari,debut:x.debut||prev.debut};
+  if(x.score&&!prev.score)m.score=x.score;
+  else if(prev.score&&!x.score)m.score=prev.score;
+  else if(x.score)m.score=x.score;
+  map.set(k,m);
+ }
+ return[...map.values()];
+}
 async function lireCommun(){
  try{const r=await fetch("/api/historique");if(!r.ok)return;const c=(await r.json()).carnet;if(c&&Object.keys(c).length)commun=c}catch(e){}
 }
@@ -314,13 +387,15 @@ const ligne=x=>{const etat=x.score?(reussi(x)?'<span class="ok">✅ Gagné</span
  return `<article class="card"><div class="top"><span>${x.sport==="b"?"🏀":"⚽"} ${t(x.ligue)}</span><span>${etat}</span></div><p class="duel"><b>${t(x.dom)}</b> ${x.score?x.score[0]+" - "+x.score[1]:"–"} <b>${t(x.ext)}</b></p><p class="mini">Pronostic : ${t(libelle(x))} · ${new Date(x.debut).toLocaleTimeString(window.LOC,{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}</p></article>`};
 window.voirEval=()=>{
  const zone=document.getElementById("eval");if(!zone)return;
- const l=Object.values(tout()).filter(x=>(x.sport==="b")===(sportEval==="b")).sort((a,b)=>a.debut.localeCompare(b.debut)),auj=dateJour(0),date=dateJour(choisi);
+ const brut=Object.values(tout()).filter(x=>(x.sport==="b")===(sportEval==="b"));
+ const l=dedupeCarnetList(brut).sort((a,b)=>String(a.debut).localeCompare(String(b.debut)));
+ const auj=dateJour(0),date=dateJour(choisi);
  const duJour=l.filter(x=>jour(x.debut)===date),passes=l.filter(x=>jour(x.debut)<=auj&&jour(x.debut)>=dateJour(-7));
  zone.innerHTML=`<button type="button" id="evaluer">🔄 Évaluer les pronostics</button><div class="onglets">${[["f","⚽ Football"],["b","🏀 Basket"]].map(([k,n])=>`<button type="button" data-es="${k}" aria-pressed="${k===sportEval}">${n}</button>`).join("")}</div><div id="ejours">${Array.from({length:15},(_,i)=>i-7).map(n=>`<button type="button" data-e="${n}" aria-pressed="${n===choisi}">${nomJour(n)}</button>`).join("")}</div>`+
   bilan(new Date(date+"T12:00:00Z").toLocaleDateString(window.LOC,{timeZone:TZ,weekday:"long",day:"numeric",month:"long"}),duJour)+
   (duJour.map(ligne).join("")||`<p class="lead">${choisi<0?"Aucun pronostic enregistré pour ce jour.":"Aucun pronostic pour ce jour pour le moment."}</p>`)+
   bilan("Total des 7 derniers jours",passes)+
-  '<p class="mini">Seuls les pronostics enregistrés avant le match sont comptés : ceux de l’historique commun et ceux de ce téléphone.</p>';
+  '<p class="mini">Seuls les pronostics enregistrés avant le match sont comptés : ceux de l’historique commun et ceux de ce téléphone. Les doublons (noms proches) sont fusionnés.</p>';
  const barre=zone.querySelector("#ejours");
  setTimeout(()=>{const b=barre.querySelector('[aria-pressed="true"]');barre.scrollLeft=b.offsetLeft-barre.clientWidth/2+b.clientWidth/2},50);
 };
@@ -332,7 +407,8 @@ window.verdict=(k,h,a)=>{
 function voirTermines(){
  const zone=document.getElementById("pterm");if(!zone)return;
  const basket=document.querySelector("main").classList.contains("basket"),date=dateJour(window.jourSel||0);
- const l=Object.entries(tout()).filter(([k,x])=>k[0]===(basket?"b":"a")&&x.score&&jour(x.debut)===date).map(e=>e[1]);
+ const brut=Object.entries(tout()).filter(([k,x])=>k[0]===(basket?"b":"a")&&x.score&&jour(x.debut)===date).map(e=>e[1]);
+ const l=dedupeCarnetList(brut);
  zone.innerHTML=l.length?`<h3>Terminés : pronostic et résultat${basket?"":" (autres championnats)"}</h3>`+l.map(ligne).join(""):"";
 }
 const rafraichir=async()=>{await lireCommun();if(window.voirJour)window.voirJour();voirTermines()};
