@@ -224,6 +224,12 @@ const libelle=x=>({"1":"Victoire "+x.dom,"2":"Victoire "+x.ext,"N":"Match nul","
 const bilan=(titre,l)=>{const f=l.filter(x=>x.score),g=f.filter(reussi).length;
  return `<h3>${titre}</h3><div class="bil"><div><b>${g}</b>Gagnés</div><div><b>${f.length-g}</b>Perdus</div><div><b>${l.length-f.length}</b>En attente</div><div><b>${f.length?Math.round(g*100/f.length)+" %":"—"}</b>Réussite</div></div>`};
 let choisi=0,commun=null,sportEval="f";
+// Historique commun + historique de ce téléphone : rien n'est caché
+function tout(){
+ const r={...carnet};
+ for(const [k,x] of Object.entries(commun||{}))r[k]={...r[k],...x};
+ return r;
+}
 async function lireCommun(){
  try{const r=await fetch("/api/historique");if(!r.ok)return;const c=(await r.json()).carnet;if(c&&Object.keys(c).length)commun=c}catch(e){}
 }
@@ -233,25 +239,25 @@ const ligne=x=>{const etat=x.score?(reussi(x)?'<span class="ok">✅ Gagné</span
  return `<article class="card"><div class="top"><span>${x.sport==="b"?"🏀":"⚽"} ${t(x.ligue)}</span><span>${etat}</span></div><p class="duel"><b>${t(x.dom)}</b> ${x.score?x.score[0]+" - "+x.score[1]:"–"} <b>${t(x.ext)}</b></p><p class="mini">Pronostic : ${t(libelle(x))} · ${new Date(x.debut).toLocaleTimeString("fr-FR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}</p></article>`};
 window.voirEval=()=>{
  const zone=document.getElementById("eval");if(!zone)return;
- const l=Object.values(commun||carnet).filter(x=>(x.sport==="b")===(sportEval==="b")).sort((a,b)=>a.debut.localeCompare(b.debut)),auj=dateJour(0),date=dateJour(choisi);
+ const l=Object.values(tout()).filter(x=>(x.sport==="b")===(sportEval==="b")).sort((a,b)=>a.debut.localeCompare(b.debut)),auj=dateJour(0),date=dateJour(choisi);
  const duJour=l.filter(x=>jour(x.debut)===date),passes=l.filter(x=>jour(x.debut)<=auj&&jour(x.debut)>=dateJour(-7));
  zone.innerHTML=`<button type="button" id="evaluer">🔄 Évaluer les pronostics</button><div class="onglets">${[["f","⚽ Football"],["b","🏀 Basket"]].map(([k,n])=>`<button type="button" data-es="${k}" aria-pressed="${k===sportEval}">${n}</button>`).join("")}</div><div id="ejours">${Array.from({length:15},(_,i)=>i-7).map(n=>`<button type="button" data-e="${n}" aria-pressed="${n===choisi}">${nomJour(n)}</button>`).join("")}</div>`+
   bilan(new Date(date+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"}),duJour)+
   (duJour.map(ligne).join("")||`<p class="lead">${choisi<0?"Aucun pronostic enregistré pour ce jour.":"Aucun pronostic pour ce jour pour le moment."}</p>`)+
   bilan("Total des 7 derniers jours",passes)+
-  '<p class="mini">'+(commun?"Historique commun à tous les visiteurs, enregistré avant les matchs et mis à jour automatiquement.":"Seuls les pronostics enregistrés sur ce téléphone avant le match sont comptés.")+'</p>';
+  '<p class="mini">Seuls les pronostics enregistrés avant le match sont comptés : ceux de l’historique commun et ceux de ce téléphone.</p>';
  const barre=zone.querySelector("#ejours");
  setTimeout(()=>{const b=barre.querySelector('[aria-pressed="true"]');barre.scrollLeft=b.offsetLeft-barre.clientWidth/2+b.clientWidth/2},50);
 };
 window.verdict=(k,h,a)=>{
- const x=(commun||carnet)[k];if(!x)return "";
+ const x=(tout())[k];if(!x)return "";
  const g=reussi({...x,score:[h,a]});
  return `<div class="pick"><span>Pronostic au départ : <b>${t(libelle(x))}</b></span><span class="${g?"ok":"ko"}">${g?"✅ Gagné":"❌ Perdu"}</span></div>`;
 };
 function voirTermines(){
  const zone=document.getElementById("pterm");if(!zone)return;
  const basket=document.querySelector("main").classList.contains("basket"),date=dateJour(window.jourSel||0);
- const l=Object.entries(commun||carnet).filter(([k,x])=>k[0]===(basket?"b":"a")&&x.score&&jour(x.debut)===date).map(e=>e[1]);
+ const l=Object.entries(tout()).filter(([k,x])=>k[0]===(basket?"b":"a")&&x.score&&jour(x.debut)===date).map(e=>e[1]);
  zone.innerHTML=l.length?`<h3>Terminés : pronostic et résultat${basket?"":" (autres championnats)"}</h3>`+l.map(ligne).join(""):"";
 }
 const rafraichir=async()=>{await lireCommun();if(window.voirJour)window.voirJour();voirTermines()};
