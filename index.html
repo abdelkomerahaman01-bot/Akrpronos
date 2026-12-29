@@ -693,10 +693,19 @@ addEventListener("hashchange",charger);charger();setInterval(charger,60000);
 <div class="tete"><b>⚙️ Paramètres</b><button type="button" id="ferme-param" aria-label="Fermer">✕</button></div>
 <h3>👤 Mon compte</h3>
 <p class="moi"><span id="p-avatar">⚽</span><b id="p-nom">Invité</b></p>
-<label for="p-pseudo">Votre pseudo</label><input id="p-pseudo" maxlength="20" autocomplete="nickname" placeholder="ex. Kevin">
+<form id="c-hors">
+<label for="c-pseudo">Pseudo</label><input id="c-pseudo" maxlength="20" autocomplete="username" autocapitalize="none" placeholder="ex. Kevin237">
+<label for="c-mdp">Mot de passe (6 caractères minimum)</label><input id="c-mdp" type="password" maxlength="64" autocomplete="current-password">
+<label class="coche"><input id="c-majeur" type="checkbox"> J’ai 18 ans ou plus (pour créer un compte)</label>
+<button type="submit" id="c-connexion">Se connecter</button> <button type="button" id="c-creer">Créer mon compte</button>
+<p class="mini">Aucun e-mail demandé : un mot de passe oublié ne peut pas être récupéré. N’utilisez pas celui de votre compte 1xBet ou Mobile Money.</p>
+</form>
+<div id="c-dans" hidden>
 <div class="avatars"><button type="button" data-av="⚽">⚽</button><button type="button" data-av="🏀">🏀</button><button type="button" data-av="🦁">🦁</button><button type="button" data-av="🔥">🔥</button><button type="button" data-av="👑">👑</button><button type="button" data-av="⭐">⭐</button></div>
-<button type="button" id="p-garder">Enregistrer</button> <button type="button" id="p-effacer">Effacer mon profil</button>
-<p class="mini" id="p-info">Profil gardé sur ce téléphone uniquement. Aucun mot de passe ni e-mail n’est demandé.</p>
+<p class="mini">Avatar, thème et favoris sont gardés dans votre compte.</p>
+<button type="button" id="c-sortir">Se déconnecter</button> <button type="button" id="c-supprimer">Supprimer mon compte</button>
+</div>
+<p class="mini" id="p-info" role="status"></p>
 <h3>🎨 Thème</h3><div class="themes"><button type="button" data-choix="marine"><i style="background:linear-gradient(135deg,#13213a 50%,#19d3ae 50%,#19d3ae 75%,#d4ff3f 75%)"></i>Nuit marine</button><button type="button" data-choix="or"><i style="background:linear-gradient(135deg,#0d0d0f 50%,#f5c542 50%,#f5c542 75%,#ffe08a 75%)"></i>Noir et or</button><button type="button" data-choix="stade"><i style="background:linear-gradient(135deg,#0b2118 50%,#3ddc84 50%,#3ddc84 75%,#eaff6b 75%)"></i>Vert stade</button><button type="button" data-choix="neon"><i style="background:linear-gradient(135deg,#1a1030 50%,#c77dff 50%,#c77dff 75%,#5ef2ff 75%)"></i>Violet néon</button><button type="button" data-choix="clair"><i style="background:linear-gradient(135deg,#f3f5f9 50%,#0b7a63 50%,#0b7a63 75%,#1d4ed8 75%)"></i>Clair</button></div>
 </div></div>
 <style>
@@ -705,7 +714,7 @@ addEventListener("hashchange",charger);charger();setInterval(charger,60000);
 #reglages{position:fixed;inset:0;z-index:60;background:#000b;overflow-y:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
 #reglages .boite{max-width:480px;margin:auto;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:18px}
 #reglages .tete{display:flex;justify-content:space-between;align-items:center;font-size:1.2rem}
-#reglages input{display:block;width:100%;box-sizing:border-box;margin:6px 0 10px;padding:12px;font-size:1rem;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px}
+#reglages .coche{display:flex;gap:10px;align-items:center;margin-bottom:12px;font-size:.9rem}#reglages .coche input{width:22px;height:22px;margin:0;flex:none}#reglages input{display:block;width:100%;box-sizing:border-box;margin:6px 0 10px;padding:12px;font-size:1rem;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px}
 #reglages button{background:var(--bg);color:var(--fg);border:1px solid var(--line)}
 #reglages #p-garder{background:var(--teal);color:var(--ink);border:0;font-weight:800}
 .moi{display:flex;align-items:center;gap:12px;font-size:1.2rem}.moi span{font-size:2.2rem}
@@ -737,10 +746,58 @@ function theme(nom){
 }
 const salut=document.createElement("p");salut.id="salut";document.querySelector("main h1")?.before(salut);
 function profil(){
- const nom=lire("pseudo","");
- $("p-nom").textContent=nom||"Invité";$("p-avatar").textContent=avatar;$("p-pseudo").value=nom;marquer("av",avatar);
+ const nom=lire("jeton","")?lire("pseudo",""):"";
+ $("p-nom").textContent=nom||"Invité";$("p-avatar").textContent=avatar;marquer("av",avatar);
+ $("c-hors").hidden=!!nom;$("c-dans").hidden=!nom;
  salut.textContent=nom?`${avatar} Bonjour ${nom} !`:"";salut.hidden=document.querySelector("main h1").hidden;
 }
+const info=m=>$("p-info").textContent=m;
+const favoris=()=>{try{return JSON.parse(lire("favoris","[]"))}catch(e){return []}};
+const monProfil=()=>({avatar,theme:lire("theme","marine"),favoris:favoris()});
+async function appel(donnees){
+ const r=await fetch("/api/compte",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(donnees)});
+ const d=await r.json().catch(()=>({erreur:"Comptes indisponibles pour le moment."}));
+ if(!r.ok)throw Object.assign(new Error(d.erreur),{code:r.status});
+ return d;
+}
+// Le mot de passe reste sur le téléphone : seule son empreinte est envoyée
+async function empreinte(pseudo,mdp){
+ const enc=new TextEncoder(),base=await crypto.subtle.importKey("raw",enc.encode(mdp),"PBKDF2",false,["deriveBits"]);
+ const bits=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:enc.encode("akrpronos|"+pseudo.toLowerCase()),iterations:200000},base,256);
+ return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+// Applique le profil du compte sur ce téléphone
+function appliquer(p,fusion){
+ if(!p)return;
+ avatar=p.avatar;ecrire("avatar",avatar);theme(p.theme);
+ const avant=lire("favoris","[]"),apres=JSON.stringify([...new Set([...(fusion?favoris():[]),...p.favoris])]);
+ if(avant!==apres&&ecrire("favoris",apres))setTimeout(()=>location.reload(),900);
+}
+let dernier="";
+async function sauver(){
+ const jeton=lire("jeton","");if(!jeton)return;
+ const p=monProfil(),etat=JSON.stringify(p);if(etat===dernier)return;
+ try{await appel({action:"sauver",pseudo:lire("pseudo",""),jeton,profil:p});dernier=etat}
+ catch(e){if(e.code===401){oublier();info(e.message)}}
+}
+function oublier(){ecrire("jeton",null);ecrire("pseudo",null);dernier="";profil()}
+let attente=false;
+async function entrer(action){
+ if(attente)return;
+ const pseudo=$("c-pseudo").value.trim(),mdp=$("c-mdp").value;
+ if(pseudo.length<3)return info("Pseudo : 3 caractères minimum.");
+ if(mdp.length<6)return info("Mot de passe : 6 caractères minimum.");
+ if(action==="creer"&&!$("c-majeur").checked)return info("Cochez la case « J’ai 18 ans ou plus ».");
+ attente=true;info("Patientez…");
+ try{
+  const d=await appel({action,pseudo,cle:await empreinte(pseudo,mdp),majeur:$("c-majeur").checked,profil:monProfil()});
+  if(!ecrire("jeton",d.jeton)||!ecrire("pseudo",d.pseudo))throw new Error("Ce navigateur ne permet pas de rester connecté.");
+  $("c-mdp").value="";dernier=JSON.stringify(d.profil);appliquer(d.profil,true);profil();await sauver();
+  info(action==="creer"?"✓ Compte créé. Bienvenue !":"✓ Vous êtes connecté.");
+ }catch(e){info(e.message)}
+ attente=false;
+}
+$("c-hors").onsubmit=e=>{e.preventDefault();entrer("connexion")};
 const montrer=o=>{panneau.hidden=!o;document.body.style.overflow=o?"hidden":""};
 $("ouvre-param").onclick=()=>{profil();montrer(true)};
 $("ferme-param").onclick=()=>montrer(false);
@@ -748,11 +805,22 @@ panneau.onclick=e=>{
  if(e.target===panneau)return montrer(false);
  const b=e.target.closest("button");if(!b)return;
  if(b.dataset.choix)theme(b.dataset.choix);
- if(b.dataset.av){avatar=b.dataset.av;marquer("av",avatar);$("p-avatar").textContent=avatar}
- if(b.id==="p-garder"){const ok=ecrire("pseudo",$("p-pseudo").value.trim()||null)&&ecrire("avatar",avatar);profil();$("p-info").textContent=ok?"✓ Profil enregistré sur ce téléphone.":"Impossible d’enregistrer sur ce navigateur."}
- if(b.id==="p-effacer"){ecrire("pseudo",null);ecrire("avatar",null);avatar="⚽";profil();$("p-info").textContent="Profil effacé."}
+ if(b.dataset.av){avatar=b.dataset.av;ecrire("avatar",avatar);profil()}
+ if(b.id==="c-creer")entrer("creer");
+ if(b.id==="c-sortir"){appel({action:"deconnexion",pseudo:lire("pseudo",""),jeton:lire("jeton","")}).catch(()=>{});oublier();info("Vous êtes déconnecté.")}
+ if(b.id==="c-supprimer"){
+  // deuxième appui pour confirmer
+  if(b.dataset.sur!=="1"){b.dataset.sur="1";b.textContent="Appuyez encore pour confirmer";return}
+  appel({action:"supprimer",pseudo:lire("pseudo",""),jeton:lire("jeton","")}).then(()=>{oublier();info("Compte supprimé.")}).catch(e=>info(e.message));
+  b.dataset.sur="";b.textContent="Supprimer mon compte";
+ }
 };
 theme(lire("theme","marine"));profil();
+$("ferme-param").addEventListener("click",sauver);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")sauver()});
+document.addEventListener("click",e=>{if(e.target.closest(".fav,[data-fav]"))setTimeout(sauver,500)});
+// Au démarrage, on récupère le profil du compte
+if(lire("jeton",""))appel({action:"lire",pseudo:lire("pseudo",""),jeton:lire("jeton","")}).then(d=>{appliquer(d.profil);dernier=JSON.stringify(monProfil());profil()}).catch(e=>{if(e.code===401)oublier()});
 })();
 </script>
 </body>

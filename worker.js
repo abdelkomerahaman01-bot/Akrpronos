@@ -493,6 +493,74 @@ async function mettreAJour(env, quand) {
   await env.BASE.put("carnet", JSON.stringify(base));
 }
 
+// ---------- Comptes (pseudo + mot de passe) ----------
+// Le mot de passe n'est jamais envoyé : le téléphone envoie une empreinte, que le serveur chiffre encore.
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+const sha = async t => hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)));
+const alea = n => hex(crypto.getRandomValues(new Uint8Array(n)));
+const rep = (data, status = 200) => Response.json(data, { status, headers: { "cache-control": "no-store" } });
+const profilPropre = p => ({
+  avatar: ["⚽", "🏀", "🦁", "🔥", "👑", "⭐"].includes(p?.avatar) ? p.avatar : "⚽",
+  theme: ["marine", "or", "stade", "neon", "clair"].includes(p?.theme) ? p.theme : "marine",
+  favoris: Array.isArray(p?.favoris) ? p.favoris.slice(0, 50).map(x => String(x).slice(0, 60)) : []
+});
+
+async function compte(request, env) {
+  if (!env.BASE) return rep({ erreur: "Comptes indisponibles." }, 502);
+  if (request.method !== "POST" || !String(request.headers.get("content-type")).startsWith("application/json"))
+    return rep({ erreur: "Demande refusée." }, 405);
+  let d;
+  try { const t = await request.text(); if (t.length > 8000) throw 0; d = JSON.parse(t); } catch (e) { return rep({ erreur: "Demande invalide." }, 400); }
+  const pseudo = String(d.pseudo || "").trim(), id = "u:" + pseudo.toLowerCase();
+  if (!/^[\p{L}\p{N}_.-]{3,20}$/u.test(pseudo)) return rep({ erreur: "Pseudo : 3 à 20 lettres ou chiffres, sans espace." }, 400);
+  const user = JSON.parse(await env.BASE.get(id) || "null");
+  const ouvrir = async u => {
+    const jeton = alea(32);
+    u.jetons = [await sha(jeton), ...(u.jetons || [])].slice(0, 5); // 5 appareils au maximum
+    await env.BASE.put(id, JSON.stringify(u));
+    return rep({ pseudo: u.pseudo, jeton, profil: u.profil });
+  };
+
+  if (d.action === "creer" || d.action === "connexion") {
+    if (!/^[0-9a-f]{64}$/.test(d.cle || "")) return rep({ erreur: "Mot de passe invalide." }, 400);
+    if (d.action === "creer") {
+      if (d.majeur !== true) return rep({ erreur: "Réservé aux plus de 18 ans." }, 400);
+      if (user) return rep({ erreur: "Ce pseudo est déjà pris." }, 409);
+      // 20 comptes par jour et par connexion, contre les robots
+      const ip = "ip:" + await sha(request.headers.get("cf-connecting-ip") || "?");
+      const n = Number(await env.BASE.get(ip)) || 0;
+      if (n >= 20) return rep({ erreur: "Trop de comptes créés. Réessayez demain." }, 429);
+      await env.BASE.put(ip, String(n + 1), { expirationTtl: 86400 });
+      const sel = alea(16);
+      return ouvrir({ pseudo, sel, mdp: await sha(sel + d.cle), profil: profilPropre(d.profil), echecs: 0 });
+    }
+    if (user?.bloque > Date.now()) return rep({ erreur: "Trop d’essais. Réessayez dans 15 minutes." }, 429);
+    if (!user || user.mdp !== await sha(user.sel + d.cle)) {
+      if (user) {
+        user.echecs = (user.echecs || 0) + 1;
+        if (user.echecs >= 8) { user.bloque = Date.now() + 900000; user.echecs = 0; }
+        await env.BASE.put(id, JSON.stringify(user));
+      }
+      return rep({ erreur: "Pseudo ou mot de passe incorrect." }, 401);
+    }
+    user.echecs = 0; delete user.bloque;
+    return ouvrir(user);
+  }
+
+  const marque = await sha(String(d.jeton || ""));
+  if (!user || !(user.jetons || []).includes(marque)) return rep({ erreur: "Session expirée. Reconnectez-vous." }, 401);
+  if (d.action === "sauver") {
+    user.profil = profilPropre(d.profil);
+    await env.BASE.put(id, JSON.stringify(user));
+  } else if (d.action === "deconnexion") {
+    user.jetons = user.jetons.filter(x => x !== marque);
+    await env.BASE.put(id, JSON.stringify(user));
+  } else if (d.action === "supprimer") {
+    await env.BASE.delete(id);
+  } else if (d.action !== "lire") return rep({ erreur: "Action inconnue." }, 400);
+  return rep({ pseudo: user.pseudo, profil: user.profil });
+}
+
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(mettreAJour(env, event.scheduledTime));
@@ -503,6 +571,7 @@ export default {
     if (chemin === "/api/basket") return basket(env, decalage(url));
     if (chemin === "/api/autres") return autres(env, decalage(url));
     if (chemin === "/api/direct") return direct(env);
+    if (chemin === "/api/compte") return compte(request, env);
     if (chemin === "/api/historique") {
       if (!env.BASE) return Response.json({ erreur: "base absente" }, { status: 502 });
       const texte = await env.BASE.get("carnet", { cacheTtl: 60 });
