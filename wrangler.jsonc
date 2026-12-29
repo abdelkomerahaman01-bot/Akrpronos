@@ -3,7 +3,7 @@
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
   "build": {
-    "command": "mkdir -p public && for f in index.html pronos.json manifest.json icon-192.png icon-512.png; do if [ -f $f ]; then cp $f public/; fi; done"
+    "command": "mkdir -p public && for f in index.html pronos.json manifest.json icon-192.png icon-512.png; do if [ -f $f ]; then cp $f public/; fi; done && printf '%s\\n' \"/*\" \"  X-Content-Type-Options: nosniff\" \"  X-Frame-Options: DENY\" \"  Referrer-Policy: strict-origin-when-cross-origin\" \"  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()\" \"  Strict-Transport-Security: max-age=31536000\" \"  Content-Security-Policy: object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'\" > public/_headers"
   },
   "assets": { "directory": "./public", "binding": "ASSETS" },
   "kv_namespaces": [{ "binding": "BASE", "id": "687da6cf137f4acb9a26576c60f213fa" }],

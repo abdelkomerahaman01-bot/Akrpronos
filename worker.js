@@ -599,7 +599,9 @@ async function direct(env) {
 // Détail live : buteurs (events) + compos (lineups) pour schéma de terrain
 async function directDetail(url, env) {
   const id = url.searchParams.get("id");
-  if (!id) return Response.json({ erreur: "id requis" }, { status: 400 });
+  if (!/^\d{1,10}$/.test(id || "")) return Response.json({ erreur: "id invalide" }, { status: 400 });
+  const gardeCle = "detail:" + id, garde = memoire[gardeCle];
+  if (garde && Date.now() < garde.fin) return Response.json(garde.data);
   try {
     let events = [], lineups = [], minute = null, sd = null, se = null;
     try {
@@ -659,7 +661,9 @@ async function directDetail(url, env) {
       const chezDom = home && last.team === home;
       ballon = { x: chezDom ? 75 : 25, y: 50 };
     }
-    return Response.json({ id, minute, sd, se, events, lineups, ballon });
+    const data = { id, minute, sd, se, events, lineups, ballon };
+    memoire[gardeCle] = { data, fin: Date.now() + 120000 };
+    return Response.json(data);
   } catch (e) {
     return Response.json({ erreur: e.message }, { status: 502 });
   }
@@ -747,6 +751,19 @@ const profilPropre = p => ({
   favoris: Array.isArray(p?.favoris) ? p.favoris.slice(0, 50).map(x => String(x).slice(0, 60)) : []
 });
 
+// Essais ratés par connexion, gardés en mémoire (aucune écriture dans la base)
+const rates = new Map();
+const tropDEssais = (cle, max) => {
+  const x = rates.get(cle);
+  return !!x && Date.now() < x.fin && x.n >= max;
+};
+const compterEchec = cle => {
+  if (rates.size > 5000) rates.clear();
+  const x = rates.get(cle);
+  if (x && Date.now() < x.fin) x.n++;
+  else rates.set(cle, { n: 1, fin: Date.now() + 900000 });
+};
+
 async function compte(request, env) {
   if (!env.BASE) return rep({ erreur: "Comptes indisponibles." }, 502);
   if (request.method !== "POST" || !String(request.headers.get("content-type")).startsWith("application/json"))
@@ -768,16 +785,19 @@ async function compte(request, env) {
     if (d.action === "creer") {
       if (d.majeur !== true) return rep({ erreur: "Réservé aux plus de 18 ans." }, 400);
       if (user) return rep({ erreur: "Ce pseudo est déjà pris." }, 409);
-      // 20 comptes par jour et par connexion, contre les robots
+      // 5 comptes par jour et par connexion, contre les robots
       const ip = "ip:" + await sha(request.headers.get("cf-connecting-ip") || "?");
       const n = Number(await env.BASE.get(ip)) || 0;
-      if (n >= 20) return rep({ erreur: "Trop de comptes créés. Réessayez demain." }, 429);
+      if (n >= 5) return rep({ erreur: "Trop de comptes créés. Réessayez demain." }, 429);
       await env.BASE.put(ip, String(n + 1), { expirationTtl: 86400 });
       const sel = alea(16);
       return ouvrir({ pseudo, sel, mdp: await sha(sel + d.cle), profil: profilPropre(d.profil), echecs: 0 });
     }
+    const origine = request.headers.get("cf-connecting-ip") || "?", paire = origine + "|" + id;
+    if (tropDEssais(origine, 30) || tropDEssais(paire, 6)) return rep({ erreur: "Trop d’essais. Réessayez dans 15 minutes." }, 429);
     if (user?.bloque > Date.now()) return rep({ erreur: "Trop d’essais. Réessayez dans 15 minutes." }, 429);
     if (!user || user.mdp !== await sha(user.sel + d.cle)) {
+      compterEchec(origine); compterEchec(paire);
       if (user) {
         user.echecs = (user.echecs || 0) + 1;
         if (user.echecs >= 8) { user.bloque = Date.now() + 900000; user.echecs = 0; }

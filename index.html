@@ -449,11 +449,33 @@ function voirTermines(){
  const l=dedupeCarnetList(brut);
  zone.innerHTML=l.length?`<h3>Terminés : pronostic et résultat${basket?"":" (autres championnats)"}</h3>`+l.map(ligne).join(""):"";
 }
-const rafraichir=async()=>{await lireCommun();if(window.voirJour)window.voirJour();voirTermines()};
+const rafraichir=async()=>{await lireCommun();await regler();if(window.voirJour)window.voirJour();voirTermines()};
 addEventListener("jour",voirTermines);
 document.addEventListener("click",e=>{if(e.target.closest("#pronos .onglets button"))setTimeout(voirTermines,0)});
 addEventListener("hashchange",()=>{if(location.hash==="#pronos")rafraichir()});
 addEventListener("load",rafraichir);
+const net=s=>String(s||"").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/\b(fc|cf|sc|afc)\b/g,"").replace(/[^a-z0-9]/g,"");
+const meme=(a,b)=>{const x=net(a),y=net(b);return !!x&&!!y&&(x===y||(Math.min(x.length,y.length)>=5&&(x.includes(y)||y.includes(x))))};
+async function regler(){
+ const n=x=>Math.round((Date.parse(jour(x))-Date.parse(jour(Date.now())))/86400000);
+ const attente=Object.entries(tout()).filter(([k,x])=>!x.score&&new Date(x.debut)<Date.now()&&n(x.debut)>=-7);
+ const jours=new Set();
+ for(const [,x] of attente){const s=x.sport==="b"?"basket":"foot",d=n(x.debut);jours.add(s+"&d="+d);if(d>-7)jours.add(s+"&d="+(d-1))}
+ const finis=[];
+ for(const v of jours){
+  try{const r=await fetch("/api/scores?s="+v);if(!r.ok)continue;
+   for(const m of (await r.json()).matches)if(m.etat==="fini"&&m.sd!=null&&m.se!=null)finis.push({...m,sport:v.startsWith("basket")?"b":"f"});
+  }catch(e){}
+ }
+ let change=false;
+ for(const [k,x] of attente){
+  const m=finis.find(m=>m.sport===(x.sport==="b"?"b":"f")&&meme(m.dom,x.dom)&&meme(m.ext,x.ext)&&Math.abs(new Date(m.debut)-new Date(x.debut))<43200000
+   &&(x.sport!=="b"||(m.sd!==m.se&&Date.now()-new Date(x.debut)>5400000)));
+  if(m){carnet[k]={...x,score:[Number(m.sd),Number(m.se)]};change=true}
+ }
+ if(change)sauver();
+ return change;
+}
 let occupe=false,encore=false;
 async function evaluer(){
  if(occupe){encore=true;return}occupe=true;
@@ -461,6 +483,7 @@ async function evaluer(){
  try{
   await lireCommun();
   if(window.recharger)await window.recharger();
+  if(await regler())window.voirEval();
   const n=x=>Math.round((Date.parse(jour(x))-Date.parse(jour(Date.now())))/86400000);
   const attente=Object.entries(carnet).filter(([k,x])=>!x.score&&new Date(x.debut)<Date.now());
   const voulus=new Set();
@@ -478,6 +501,7 @@ document.addEventListener("click",e=>{
 });
 addEventListener("hashchange",()=>{if(location.hash==="#resultats")evaluer()});
 addEventListener("load",()=>{window.voirEval();if(location.hash==="#resultats")evaluer()});
+setInterval(async()=>{if(location.hash==="#resultats"||location.hash==="#pronos"){await lireCommun();if(await regler()||location.hash==="#resultats"){window.voirEval();voirTermines()}}},180000);
 sauver();
 })();
 </script>
@@ -1001,7 +1025,7 @@ addEventListener("hashchange",charger);charger();setInterval(charger,30000);
 <p class="moi"><span id="p-avatar">⚽</span><b id="p-nom">Invité</b></p>
 <form id="c-hors">
 <label for="c-pseudo">Pseudo</label><input id="c-pseudo" maxlength="20" autocomplete="username" autocapitalize="none" placeholder="ex. Kevin237">
-<label for="c-mdp">Mot de passe (6 caractères minimum)</label><input id="c-mdp" type="password" maxlength="64" autocomplete="current-password">
+<label for="c-mdp">Mot de passe (8 caractères pour un nouveau compte)</label><input id="c-mdp" type="password" maxlength="64" autocomplete="current-password">
 <label class="coche"><input id="c-majeur" type="checkbox"> J’ai 18 ans ou plus (pour créer un compte)</label>
 <button type="submit" id="c-connexion">Se connecter</button> <button type="button" id="c-creer">Créer mon compte</button>
 <p class="mini">Aucun e-mail demandé : un mot de passe oublié ne peut pas être récupéré. N’utilisez pas celui de votre compte 1xBet ou Mobile Money.</p>
@@ -1109,6 +1133,8 @@ async function entrer(action){
  const pseudo=$("c-pseudo").value.trim(),mdp=$("c-mdp").value;
  if(pseudo.length<3)return info("Pseudo : 3 caractères minimum.");
  if(mdp.length<6)return info("Mot de passe : 6 caractères minimum.");
+ if(action==="creer"&&mdp.length<8)return info("Nouveau mot de passe : 8 caractères minimum.");
+ if(location.hostname.endsWith("translate.goog"))return info("Pour votre sécurité, ouvrez le site normal (sans traduction) pour vous connecter.");
  if(action==="creer"&&!$("c-majeur").checked)return info("Cochez la case « J’ai 18 ans ou plus ».");
  attente=true;info("Patientez…");
  try{
@@ -1273,7 +1299,7 @@ const D={
 "Profitez de nos analyses et utilisez le code promo":"Enjoy our analyses and use the promo code","sur 1xBet.":"on 1xBet.","Parier comporte un risque de perte.":"Betting carries a risk of loss.",
 "Réservé aux plus de 18 ans seulement.":"For people over 18 only.","Créé par":"Created by","Installer AKRPRONOS sur votre écran d’accueil ?":"Add AKRPRONOS to your home screen?","Installer AKRPRONOS sur votre écran d’accueil pour un accès rapide, comme une application.":"Install AKRPRONOS on your home screen for quick access, like an app.","Installer":"Install","⬇ Télécharger":"⬇ Download","⬇ Télécharger l’application":"⬇ Download the app","Plus tard":"Later","Application":"App","Installez AKRPRONOS sur l’écran d’accueil pour l’ouvrir comme une app, hors navigateur.":"Install AKRPRONOS on the home screen to open it like an app, outside the browser.","L’application est déjà installée sur cet appareil.":"The app is already installed on this device.",
 "Accueil":"Home","Direct":"Live","Pronos":"Picks","Favoris":"Favourites","Méthode":"Method",
-"⚙️ Paramètres":"⚙️ Settings","👤 Mon compte":"👤 My account","Invité":"Guest","Pseudo":"Username","Mot de passe (6 caractères minimum)":"Password (at least 6 characters)","J’ai 18 ans ou plus (pour créer un compte)":"I am 18 or older (to create an account)",
+"⚙️ Paramètres":"⚙️ Settings","👤 Mon compte":"👤 My account","Invité":"Guest","Pseudo":"Username","Mot de passe (8 caractères pour un nouveau compte)":"Password (at least 6 characters)","J’ai 18 ans ou plus (pour créer un compte)":"I am 18 or older (to create an account)",
 "Se connecter":"Log in","🌐 Autres langues…":"🌐 Other languages…","Autres langues":"Other languages","Traduction automatique par Google : elle peut contenir des erreurs. Pour vous connecter à votre compte, revenez sur le site normal.":"Automatic translation by Google: it may contain mistakes. To log in to your account, return to the normal site.","Créer mon compte":"Create my account","Aucun e-mail demandé : un mot de passe oublié ne peut pas être récupéré. N’utilisez pas celui de votre compte 1xBet ou Mobile Money.":"No e-mail needed, so a forgotten password cannot be recovered. Do not reuse your 1xBet or Mobile Money password.",
 "Avatar, thème et favoris sont gardés dans votre compte.":"Your avatar, theme and favourites are saved in your account.","Se déconnecter":"Log out","Supprimer mon compte":"Delete my account","🎨 Thème":"🎨 Theme","Nuit marine":"Navy night","Noir et or":"Black and gold","Vert stade":"Stadium green","Violet néon":"Neon purple","Clair":"Light",
 "Gagnés":"Won","Perdus":"Lost","En attente":"Pending","⏳ En attente":"⏳ Pending","Réussite":"Success","✅ Gagné":"✅ Won","❌ Perdu":"❌ Lost","Gagné":"Won","Perdu":"Lost",
@@ -1606,4 +1632,35 @@ window.akrNotif={envoyer,demander,majUI,boucle};
 })();
 </script>
 
+<style>
+@keyframes apparait{from{opacity:0;transform:translateY(22px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes glisse{from{opacity:0;transform:translateY(-40px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes onde{to{transform:scale(14);opacity:0}}
+@keyframes saute{40%{transform:translateY(-7px) scale(1.25)}}
+@keyframes tourne{to{transform:rotate(360deg)}}
+main>section:not([hidden]),#vedette:not([hidden]){animation:apparait .45s ease-out both}
+main .card{animation:apparait .4s ease-out both}
+#reglages:not([hidden]) .boite{animation:glisse .4s cubic-bezier(.2,1.4,.4,1) both}
+#reglages .boite h3{animation:apparait .5s ease-out both}
+details[open]>:not(summary){animation:apparait .3s ease-out both}
+button,.part,summary,#bas a{transition:transform .15s,filter .15s}
+button:active,.part:active,summary:active{transform:scale(.93);filter:brightness(1.3)}
+#bas a.saute svg{animation:saute .45s ease-out}
+#ouvre-param.tourne{animation:tourne .6s ease-out}
+.onde{position:fixed;z-index:80;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--teal);opacity:.55;pointer-events:none;animation:onde .5s ease-out forwards}
+@media (prefers-reduced-motion:reduce){</style>
+<script>
+(()=>{
+// Onde lumineuse à chaque appui
+document.addEventListener("pointerdown",e=>{
+ if(!e.target.closest("button,a,summary"))return;
+ const o=document.createElement("span");o.className="onde";o.style.left=e.clientX+"px";o.style.top=e.clientY+"px";
+ document.body.append(o);setTimeout(()=>o.remove(),550);
+});
+document.addEventListener("click",e=>{
+ const a=e.target.closest("#bas a"),r=e.target.closest("#ouvre-param");
+ for(const [el,c] of [[a,"saute"],[r,"tourne"]])if(el){el.classList.remove(c);void el.offsetWidth;el.classList.add(c)}
+});
+})();
+</script>
 </body></html>
