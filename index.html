@@ -223,7 +223,7 @@ const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const libelle=x=>({"1":"Victoire "+x.dom,"2":"Victoire "+x.ext,"N":"Match nul","+1.5":"Plus de 1,5 but","+2.5":"Plus de 2,5 buts"})[x.pari]||x.pari;
 const bilan=(titre,l)=>{const f=l.filter(x=>x.score),g=f.filter(reussi).length;
  return `<h3>${titre}</h3><div class="bil"><div><b>${g}</b>Gagnés</div><div><b>${f.length-g}</b>Perdus</div><div><b>${l.length-f.length}</b>En attente</div><div><b>${f.length?Math.round(g*100/f.length)+" %":"—"}</b>Réussite</div></div>`};
-let choisi=0,commun=null;
+let choisi=0,commun=null,sportEval="f";
 async function lireCommun(){
  try{const r=await fetch("/api/historique");if(!r.ok)return;const c=(await r.json()).carnet;if(c&&Object.keys(c).length)commun=c}catch(e){}
 }
@@ -233,9 +233,9 @@ const ligne=x=>{const etat=x.score?(reussi(x)?'<span class="ok">✅ Gagné</span
  return `<article class="card"><div class="top"><span>${x.sport==="b"?"🏀":"⚽"} ${t(x.ligue)}</span><span>${etat}</span></div><p class="duel"><b>${t(x.dom)}</b> ${x.score?x.score[0]+" - "+x.score[1]:"–"} <b>${t(x.ext)}</b></p><p class="mini">Pronostic : ${t(libelle(x))} · ${new Date(x.debut).toLocaleTimeString("fr-FR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}</p></article>`};
 window.voirEval=()=>{
  const zone=document.getElementById("eval");if(!zone)return;
- const l=Object.values(commun||carnet).sort((a,b)=>a.debut.localeCompare(b.debut)),auj=dateJour(0),date=dateJour(choisi);
+ const l=Object.values(commun||carnet).filter(x=>(x.sport==="b")===(sportEval==="b")).sort((a,b)=>a.debut.localeCompare(b.debut)),auj=dateJour(0),date=dateJour(choisi);
  const duJour=l.filter(x=>jour(x.debut)===date),passes=l.filter(x=>jour(x.debut)<=auj&&jour(x.debut)>=dateJour(-7));
- zone.innerHTML=`<button type="button" id="evaluer">🔄 Évaluer les pronostics</button><div id="ejours">${Array.from({length:15},(_,i)=>i-7).map(n=>`<button type="button" data-e="${n}" aria-pressed="${n===choisi}">${nomJour(n)}</button>`).join("")}</div>`+
+ zone.innerHTML=`<button type="button" id="evaluer">🔄 Évaluer les pronostics</button><div class="onglets">${[["f","⚽ Football"],["b","🏀 Basket"]].map(([k,n])=>`<button type="button" data-es="${k}" aria-pressed="${k===sportEval}">${n}</button>`).join("")}</div><div id="ejours">${Array.from({length:15},(_,i)=>i-7).map(n=>`<button type="button" data-e="${n}" aria-pressed="${n===choisi}">${nomJour(n)}</button>`).join("")}</div>`+
   bilan(new Date(date+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"}),duJour)+
   (duJour.map(ligne).join("")||`<p class="lead">${choisi<0?"Aucun pronostic enregistré pour ce jour.":"Aucun pronostic pour ce jour pour le moment."}</p>`)+
   bilan("Total des 7 derniers jours",passes)+
@@ -256,7 +256,7 @@ function voirTermines(){
 }
 const rafraichir=async()=>{await lireCommun();if(window.voirJour)window.voirJour();voirTermines()};
 addEventListener("jour",voirTermines);
-document.addEventListener("click",e=>{if(e.target.closest(".onglets button"))setTimeout(voirTermines,0)});
+document.addEventListener("click",e=>{if(e.target.closest("#pronos .onglets button"))setTimeout(voirTermines,0)});
 addEventListener("hashchange",()=>{if(location.hash==="#pronos")rafraichir()});
 addEventListener("load",rafraichir);
 let occupe=false,encore=false;
@@ -278,6 +278,7 @@ async function evaluer(){
 }
 document.addEventListener("click",e=>{
  if(e.target.id==="evaluer")evaluer();
+ const s=e.target.closest("[data-es]");if(s){sportEval=s.dataset.es;window.voirEval()}
  const b=e.target.closest("[data-e]");if(b){choisi=Number(b.dataset.e);window.voirEval();evaluer()}
 });
 addEventListener("hashchange",()=>{if(location.hash==="#resultats")evaluer()});
@@ -285,7 +286,7 @@ addEventListener("load",()=>{window.voirEval();if(location.hash==="#resultats")e
 sauver();
 })();
 </script>
-<style>#eval .bil{grid-template-columns:repeat(4,minmax(0,1fr))}#eval .bil div{padding:10px 2px;font-size:.72rem}#eval .bil b{font-size:1.4rem;white-space:nowrap}#eval .duel,#pterm .duel{margin:8px 0;text-align:center}#ejours{display:flex;gap:6px;overflow-x:auto;padding:10px 0;position:relative}#ejours button{flex:none;background:var(--card);color:var(--fg);border:1px solid var(--line);padding:9px 12px;font-size:.8rem;white-space:nowrap}#ejours button[aria-pressed=true]{background:var(--teal);color:var(--ink);border-color:var(--teal);font-weight:800}#evaluer{width:100%}</style>
+<style>#eval .onglets{margin:12px 0 0}#eval .bil{grid-template-columns:repeat(4,minmax(0,1fr))}#eval .bil div{padding:10px 2px;font-size:.72rem}#eval .bil b{font-size:1.4rem;white-space:nowrap}#eval .duel,#pterm .duel{margin:8px 0;text-align:center}#ejours{display:flex;gap:6px;overflow-x:auto;padding:10px 0;position:relative}#ejours button{flex:none;background:var(--card);color:var(--fg);border:1px solid var(--line);padding:9px 12px;font-size:.8rem;white-space:nowrap}#ejours button[aria-pressed=true]{background:var(--teal);color:var(--ink);border-color:var(--teal);font-weight:800}#evaluer{width:100%}</style>
 <script>
 const $=id=>document.getElementById(id);
 const TZ="Africa/Douala";
@@ -611,10 +612,10 @@ async function charger(){
  }catch(e){if(j===window.jourSel)zone.innerHTML=`<p class="lead">Matchs de basket indisponibles pour ce jour. ${t(e.message)}</p>`}
 }
 addEventListener("jour",charger);
-document.querySelectorAll(".onglets button").forEach(b=>b.onclick=()=>{
+document.querySelectorAll("#pronos .onglets button").forEach(b=>b.onclick=()=>{
  const basket=b.dataset.sport==="basket";
  main.classList.toggle("basket",basket);zone.hidden=!basket;
- document.querySelectorAll(".onglets button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+ document.querySelectorAll("#pronos .onglets button").forEach(x=>x.setAttribute("aria-pressed",x===b));
  if(basket)charger();
 });
 })();
