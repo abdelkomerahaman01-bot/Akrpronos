@@ -1016,6 +1016,15 @@ addEventListener("hashchange",charger);charger();setInterval(charger,30000);
 <label for="p-langue">Autres langues</label><select id="p-langue"><option value="">🌐 Autres langues…</option><option value="es" translate="no">Español</option><option value="pt" translate="no">Português</option><option value="de" translate="no">Deutsch</option><option value="it" translate="no">Italiano</option><option value="nl" translate="no">Nederlands</option><option value="ar" translate="no">العربية</option><option value="zh-CN" translate="no">中文 (简体)</option><option value="zh-TW" translate="no">中文 (繁體)</option><option value="hi" translate="no">हिन्दी</option><option value="bn" translate="no">বাংলা</option><option value="ur" translate="no">اردو</option><option value="fa" translate="no">فارسی</option><option value="ru" translate="no">Русский</option><option value="uk" translate="no">Українська</option><option value="pl" translate="no">Polski</option><option value="ro" translate="no">Română</option><option value="el" translate="no">Ελληνικά</option><option value="tr" translate="no">Türkçe</option><option value="sv" translate="no">Svenska</option><option value="no" translate="no">Norsk</option><option value="da" translate="no">Dansk</option><option value="fi" translate="no">Suomi</option><option value="cs" translate="no">Čeština</option><option value="hu" translate="no">Magyar</option><option value="he" translate="no">עברית</option><option value="ja" translate="no">日本語</option><option value="ko" translate="no">한국어</option><option value="vi" translate="no">Tiếng Việt</option><option value="th" translate="no">ไทย</option><option value="id" translate="no">Bahasa Indonesia</option><option value="ms" translate="no">Bahasa Melayu</option><option value="tl" translate="no">Filipino</option><option value="sw" translate="no">Kiswahili</option><option value="ha" translate="no">Hausa</option><option value="yo" translate="no">Yorùbá</option><option value="ig" translate="no">Igbo</option><option value="am" translate="no">አማርኛ</option><option value="so" translate="no">Soomaali</option><option value="zu" translate="no">isiZulu</option><option value="af" translate="no">Afrikaans</option><option value="ln" translate="no">Lingála</option><option value="ff" translate="no">Fulfulde</option><option value="wo" translate="no">Wolof</option><option value="mg" translate="no">Malagasy</option><option value="rw" translate="no">Kinyarwanda</option><option value="ta" translate="no">தமிழ்</option><option value="te" translate="no">తెలుగు</option><option value="ne" translate="no">नेपाली</option><option value="my" translate="no">မြန်မာ</option><option value="km" translate="no">ខ្មែរ</option></select>
 <p class="mini">Traduction automatique par Google : elle peut contenir des erreurs. Pour vous connecter à votre compte, revenez sur le site normal.</p>
 <h3>🎨 Thème</h3><div class="themes"><button type="button" data-choix="marine"><i style="background:linear-gradient(135deg,#13213a 50%,#19d3ae 50%,#19d3ae 75%,#d4ff3f 75%)"></i>Nuit marine</button><button type="button" data-choix="or"><i style="background:linear-gradient(135deg,#0d0d0f 50%,#f5c542 50%,#f5c542 75%,#ffe08a 75%)"></i>Noir et or</button><button type="button" data-choix="stade"><i style="background:linear-gradient(135deg,#0b2118 50%,#3ddc84 50%,#3ddc84 75%,#eaff6b 75%)"></i>Vert stade</button><button type="button" data-choix="neon"><i style="background:linear-gradient(135deg,#1a1030 50%,#c77dff 50%,#c77dff 75%,#5ef2ff 75%)"></i>Violet néon</button><button type="button" data-choix="clair"><i style="background:linear-gradient(135deg,#f3f5f9 50%,#0b7a63 50%,#0b7a63 75%,#1d4ed8 75%)"></i>Clair</button></div>
+<h3>🔔 Notifications</h3>
+<p class="mini" id="n-etat">État : vérification…</p>
+<label class="coche"><input type="checkbox" id="n-actif"> Activer les notifications</label>
+<label class="coche"><input type="checkbox" id="n-signaux" checked> Nouveaux signaux auto</label>
+<label class="coche"><input type="checkbox" id="n-coup" checked> Coup d’envoi (favoris)</label>
+<label class="coche"><input type="checkbox" id="n-resultats"> Résultats de vos pronostics</label>
+<label class="coche"><input type="checkbox" id="n-direct"> Buts en direct (onglet ouvert)</label>
+<button type="button" id="n-test" style="width:100%;margin:8px 0 4px;padding:12px">Tester une notification</button>
+<p class="mini">Les notifications respectent les réglages système. Sur iPhone, ajoutez d’abord l’app à l’écran d’accueil.</p>
 <h3>⬇ Application</h3>
 <p class="mini">Installez AKRPRONOS sur l’écran d’accueil pour l’ouvrir comme une app, hors navigateur.</p>
 <button type="button" id="p-install" style="width:100%;background:var(--teal);color:var(--ink);border:0;font-weight:800;padding:14px;margin-bottom:8px">⬇ Télécharger l’application</button>
@@ -1394,6 +1403,206 @@ function filtrer(input){
 }
 document.addEventListener("input",e=>{const i=e.target;if(i.matches&&i.matches(".chercher[data-filtre]"))filtrer(i)});
 new MutationObserver(()=>{document.querySelectorAll(".chercher[data-filtre]").forEach(i=>{if(i.value)filtrer(i)})}).observe(document.querySelector("main")||document.body,{childList:true,subtree:true});
+})();
+</script>
+
+
+<script>
+(()=>{
+/* Notifications professionnelles AKRPRONOS */
+const KEY="akr-notif";
+const def={actif:false,signaux:true,coup:true,resultats:false,direct:false};
+const lire=()=>{try{return{...def,...JSON.parse(localStorage.getItem(KEY)||"{}")}}catch(e){return{...def}}};
+const sauver=o=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}};
+const vus=()=>{try{return JSON.parse(sessionStorage.getItem("akr-notif-vus")||"{}")}catch(e){return{}}};
+const marquer=id=>{const v=vus();v[id]=1;try{sessionStorage.setItem("akr-notif-vus",JSON.stringify(v))}catch(e){}};
+const deja=id=>!!vus()[id];
+
+let reg=null;
+async function ensureSW(){
+ if(!("serviceWorker" in navigator))return null;
+ try{
+  reg=await navigator.serviceWorker.register("/sw.js",{scope:"/"});
+  await navigator.serviceWorker.ready;
+  return reg;
+ }catch(e){return null}
+}
+
+function perm(){return("Notification" in window)?Notification.permission:"denied"}
+
+async function demander(){
+ if(!("Notification" in window))return "denied";
+ if(Notification.permission==="granted")return "granted";
+ if(Notification.permission==="denied")return "denied";
+ return await Notification.requestPermission();
+}
+
+async function envoyer(titre,opts={}){
+ const o=lire();
+ if(!o.actif)return false;
+ if(perm()!=="granted")return false;
+ const payload={
+  type:"notify",
+  title:titre,
+  body:opts.body||"",
+  tag:opts.tag||("akr-"+Date.now()),
+  url:opts.url||location.origin+"/",
+  sticky:!!opts.sticky,
+  renotify:!!opts.renotify,
+  icon:opts.icon||"/icon-192.png"
+ };
+ if(reg&&reg.active){reg.active.postMessage(payload);return true}
+ if(navigator.serviceWorker?.controller){navigator.serviceWorker.controller.postMessage(payload);return true}
+ // fallback onglet ouvert
+ try{new Notification(titre,{body:payload.body,tag:payload.tag,icon:payload.icon});return true}catch(e){return false}
+}
+
+function majUI(){
+ const o=lire(),p=perm();
+ const etat=document.getElementById("n-etat");
+ const map={granted:"autorisées",denied:"bloquées par le navigateur",default:"en attente d’autorisation"};
+ if(etat)etat.textContent="État : "+(o.actif?(map[p]||p):"désactivées")+(reg?"":" · SW indisponible");
+ const set=(id,v)=>{const el=document.getElementById(id);if(el)el.checked=!!v};
+ set("n-actif",o.actif&&p==="granted");
+ set("n-signaux",o.signaux);set("n-coup",o.coup);set("n-resultats",o.resultats);set("n-direct",o.direct);
+}
+
+async function activer(on){
+ const o=lire();
+ if(on){
+  await ensureSW();
+  const p=await demander();
+  o.actif=(p==="granted");
+  if(p!=="granted"){
+   const etat=document.getElementById("n-etat");
+   if(etat)etat.textContent="État : permission refusée. Autorisez les notifications dans les réglages du navigateur.";
+  }
+ }else o.actif=false;
+ sauver(o);majUI();
+}
+
+// --- Détection d'événements ---
+async function scanSignaux(){
+ const o=lire();if(!o.actif||!o.signaux)return;
+ try{
+  const r=await fetch("/api/analyse");if(!r.ok)return;
+  const {pronos}=await r.json();
+  for(const [id,a] of Object.entries(pronos||{})){
+   if(!a?.signal)continue;
+   const tag="sig-"+id;
+   if(deja(tag))continue;
+   marquer(tag);
+   const lab={1:"Victoire domicile",2:"Victoire extérieur","+1.5":"Plus de 1,5 but","+2.5":"Plus de 2,5 buts"}[a.signal]||a.signal;
+   envoyer("Nouveau signal AKRPRONOS",{body:lab+(a.p?" · "+a.p+" %":"")+(a.confiance?" · conf. "+a.confiance+" %":""),tag,url:location.origin+"/#pronos"});
+  }
+ }catch(e){}
+}
+
+async function scanCoupEnvoi(){
+ const o=lire();if(!o.actif||!o.coup)return;
+ let fav=[];
+ try{fav=JSON.parse(localStorage.getItem("favoris")||"[]")}catch(e){}
+ if(!fav.length)return;
+ const noms=new Set(fav.map(x=>String(x).toLowerCase()));
+ try{
+  const r=await fetch("/api/matchs");if(!r.ok)return;
+  const {matches}=await r.json();
+  const now=Date.now();
+  for(const m of matches||[]){
+   if(!["TIMED","SCHEDULED"].includes(m.status))continue;
+   const t=Date.parse(m.utcDate);if(!(t>now&&t-now<15*60000))continue; // 15 min
+   const dom=(m.homeTeam?.shortName||m.homeTeam?.name||"").toLowerCase();
+   const ext=(m.awayTeam?.shortName||m.awayTeam?.name||"").toLowerCase();
+   if(![...noms].some(n=>dom.includes(n)||ext.includes(n)||n.includes(dom)||n.includes(ext)))continue;
+   const tag="ko-"+m.id;
+   if(deja(tag))continue;marquer(tag);
+   envoyer("Coup d’envoi bientôt",{
+    body:(m.homeTeam?.shortName||m.homeTeam?.name)+" vs "+(m.awayTeam?.shortName||m.awayTeam?.name),
+    tag,url:location.origin+"/#direct"
+   });
+  }
+ }catch(e){}
+}
+
+async function scanDirect(){
+ const o=lire();if(!o.actif||!o.direct)return;
+ try{
+  const r=await fetch("/api/direct");if(!r.ok)return;
+  const d=await r.json();
+  for(const m of d.matches||[]){
+   if(m.sd==null)continue;
+   const tag="live-"+m.id+"-"+m.sd+"-"+m.se;
+   if(deja(tag))continue;
+   // only notify if we already saw this match with a lower score
+   const prevKey="live-"+m.id+"-prev";
+   const prev=vus()[prevKey];
+   marquer(tag);
+   if(prev){
+    envoyer("But en direct",{body:(m.dom||"?")+" "+m.sd+" - "+m.se+" "+(m.ext||"?"),tag,url:location.origin+"/#direct",renotify:true});
+   }
+   marquer(prevKey);
+   // store score snapshot
+   const v=vus();v[prevKey]=m.sd+"-"+m.se;try{sessionStorage.setItem("akr-notif-vus",JSON.stringify(v))}catch(e){}
+  }
+ }catch(e){}
+}
+
+function scanResultats(){
+ const o=lire();if(!o.actif||!o.resultats)return;
+ let carnet={};
+ try{carnet=JSON.parse(localStorage.getItem("carnet")||"{}")}catch(e){}
+ for(const [k,x] of Object.entries(carnet)){
+  if(!x.score||!x.pari)continue;
+  const tag="res-"+k;
+  if(deja(tag))continue;
+  const [h,a]=x.score;
+  const ok=({"1":h>a,"N":h===a,"2":a>h,"+1.5":h+a>1,"+2.5":h+a>2})[x.pari];
+  if(ok===undefined)continue;
+  marquer(tag);
+  envoyer(ok?"Pronostic gagné ✅":"Pronostic perdu ❌",{
+   body:(x.dom||"?")+" "+h+" - "+a+" "+(x.ext||"?"),
+   tag,url:location.origin+"/#resultats"
+  });
+ }
+}
+
+async function boucle(){
+ if(!lire().actif||perm()!=="granted")return;
+ await scanSignaux();
+ await scanCoupEnvoi();
+ await scanDirect();
+ scanResultats();
+}
+
+// Wire settings
+document.addEventListener("DOMContentLoaded",async()=>{
+ await ensureSW();
+ majUI();
+ const bind=(id,fn)=>{const el=document.getElementById(id);if(el)el.addEventListener("change",fn)};
+ bind("n-actif",e=>activer(e.target.checked));
+ ["n-signaux","n-coup","n-resultats","n-direct"].forEach(id=>{
+  const el=document.getElementById(id);if(!el)return;
+  el.addEventListener("change",()=>{
+   const o=lire();
+   o.signaux=!!document.getElementById("n-signaux")?.checked;
+   o.coup=!!document.getElementById("n-coup")?.checked;
+   o.resultats=!!document.getElementById("n-resultats")?.checked;
+   o.direct=!!document.getElementById("n-direct")?.checked;
+   sauver(o);
+  });
+ });
+ const test=document.getElementById("n-test");
+ if(test)test.onclick=async()=>{
+  await ensureSW();
+  if(perm()!=="granted")await demander();
+  const o=lire();o.actif=perm()==="granted";sauver(o);majUI();
+  envoyer("AKRPRONOS",{body:"Les notifications fonctionnent correctement.",tag:"akr-test"});
+ };
+ setInterval(boucle,90000);
+ setTimeout(boucle,8000);
+});
+// expose for debug
+window.akrNotif={envoyer,demander,majUI,boucle};
 })();
 </script>
 
