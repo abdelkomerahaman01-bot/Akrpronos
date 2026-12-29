@@ -192,7 +192,7 @@ const deApiSports = (x, s) => {
   return {
     debut: foot ? x.fixture.date : x.date,
     etat: foot ? x.fixture.status.short : x.status.short,
-    ligue: x.league.name,
+    ligue: x.league.name, ligueLogo: x.league.logo,
     pays: (foot ? x.league.country : x.country?.name) || "",
     dom: x.teams.home.name, domLogo: x.teams.home.logo,
     ext: x.teams.away.name, extLogo: x.teams.away.logo,
@@ -207,8 +207,9 @@ const footDeSportApi = x => ({
   dom: x.home_team, domLogo: x.home_logo, ext: x.away_team, extLogo: x.away_logo, sd: x.home_score, se: x.away_score
 });
 const nomLigue = g => typeof g.league === "object" && g.league ? g.league.name : String(g.league);
+const logoBasket = g => g.league?.id ? `https://sportapi.ai/api/basketball/leagues/${g.league.id}/logo` : undefined;
 const basketDeSportApi = g => ({
-  debut: utc(g.start), ligue: nomLigue(g), pays: "",
+  debut: utc(g.start), ligue: nomLigue(g), ligueLogo: logoBasket(g), pays: "",
   etat: g.live ? "LIVE" : /postpon|cancel|susp/i.test(g.status) ? "PST" : new Date(utc(g.start)) > Date.now() ? "NS" : "FT",
   dom: g.home?.name, domLogo: g.home?.logo_url, ext: g.away?.name, extLogo: g.away?.logo_url,
   sd: g.home?.score, se: g.away?.score
@@ -286,7 +287,7 @@ async function basket(env, d) {
       : { nom: String(g.league), code: g.league };
     const matches = lots.flat().slice(0, 150).map(g => ({
       debut: g.start, direct: !!g.live, statut: String(g.status || ""),
-      ligue: ligue(g).nom, code: ligue(g).code,
+      ligue: ligue(g).nom, code: ligue(g).code, ligueLogo: logoBasket(g),
       dom: g.home?.name, domId: g.home?.id, domLogo: g.home?.logo_url, sd: g.home?.score,
       ext: g.away?.name, extId: g.away?.id, extLogo: g.away?.logo_url, se: g.away?.score
     }));
@@ -578,7 +579,7 @@ async function scoresJour(env, s, d) {
     for (const m of principal?.matches || []) {
       if (jourDe(m.utcDate) !== date) continue;
       const sc = m.score?.regularTime || m.score?.fullTime || {};
-      liste.push({ debut: m.utcDate, ligue: m.competition.name, pays: "", main: true,
+      liste.push({ debut: m.utcDate, ligue: m.competition.name, ligueLogo: m.competition.emblem, pays: "", main: true,
         etat: etat(m.status === "FINISHED", ["IN_PLAY", "PAUSED"].includes(m.status), ["POSTPONED", "CANCELLED", "SUSPENDED"].includes(m.status)),
         dom: m.homeTeam.shortName || m.homeTeam.name, domLogo: m.homeTeam.crest,
         ext: m.awayTeam.shortName || m.awayTeam.name, extLogo: m.awayTeam.crest, sd: sc.home, se: sc.away });

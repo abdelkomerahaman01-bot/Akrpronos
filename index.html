@@ -138,7 +138,8 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 <div class="anim" role="img" aria-label="AKRPRONOS"><span class="ballon" aria-hidden="true">⚽</span><b aria-hidden="true">AKR</b><i aria-hidden="true"><span style="animation-delay:0.70s">P</span><span style="animation-delay:0.81s">R</span><span style="animation-delay:0.92s">O</span><span style="animation-delay:1.03s">N</span><span style="animation-delay:1.14s">O</span><span style="animation-delay:1.25s">S</span></i></div>
 <div class="trait" aria-hidden="true"></div>
 <button id="entrer" style="background:var(--teal);color:var(--ink);border:0;padding:14px 40px;font-size:1.1rem">Entrer</button></div>
-<script>try{const x=localStorage.getItem("theme");if(x)document.documentElement.dataset.theme=x}catch(e){}</script>
+<script>window.LOC="fr-FR";try{if(localStorage.getItem("langue")==="en"){window.LOC="en-GB";document.documentElement.lang="en"}}catch(e){}
+try{const x=localStorage.getItem("theme");if(x)document.documentElement.dataset.theme=x}catch(e){}</script>
 <header><div class="wrap">
 <div class="bar"><div class="logo orbite"><b>AKR</b>PRONOS<span class="ox" aria-hidden="true"><span class="oy">⚽</span></span></div>
 <button id="code" aria-label="Copier le code promo 1xBet 1AKR">Code promo 1xBet
@@ -234,15 +235,15 @@ async function lireCommun(){
  try{const r=await fetch("/api/historique");if(!r.ok)return;const c=(await r.json()).carnet;if(c&&Object.keys(c).length)commun=c}catch(e){}
 }
 const dateJour=n=>jour(Date.now()+n*86400000);
-const nomJour=n=>({"-1":"Hier","0":"Aujourd’hui","1":"Demain","2":"Après-demain"})[n]||new Date(Date.now()+n*86400000).toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"short",day:"numeric",month:"short"});
+const nomJour=n=>({"-1":"Hier","0":"Aujourd’hui","1":"Demain","2":"Après-demain"})[n]||new Date(Date.now()+n*86400000).toLocaleDateString(window.LOC,{timeZone:TZ,weekday:"short",day:"numeric",month:"short"});
 const ligne=x=>{const etat=x.score?(reussi(x)?'<span class="ok">✅ Gagné</span>':'<span class="ko">❌ Perdu</span>'):"⏳ En attente";
- return `<article class="card"><div class="top"><span>${x.sport==="b"?"🏀":"⚽"} ${t(x.ligue)}</span><span>${etat}</span></div><p class="duel"><b>${t(x.dom)}</b> ${x.score?x.score[0]+" - "+x.score[1]:"–"} <b>${t(x.ext)}</b></p><p class="mini">Pronostic : ${t(libelle(x))} · ${new Date(x.debut).toLocaleTimeString("fr-FR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}</p></article>`};
+ return `<article class="card"><div class="top"><span>${x.sport==="b"?"🏀":"⚽"} ${t(x.ligue)}</span><span>${etat}</span></div><p class="duel"><b>${t(x.dom)}</b> ${x.score?x.score[0]+" - "+x.score[1]:"–"} <b>${t(x.ext)}</b></p><p class="mini">Pronostic : ${t(libelle(x))} · ${new Date(x.debut).toLocaleTimeString(window.LOC,{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}</p></article>`};
 window.voirEval=()=>{
  const zone=document.getElementById("eval");if(!zone)return;
  const l=Object.values(tout()).filter(x=>(x.sport==="b")===(sportEval==="b")).sort((a,b)=>a.debut.localeCompare(b.debut)),auj=dateJour(0),date=dateJour(choisi);
  const duJour=l.filter(x=>jour(x.debut)===date),passes=l.filter(x=>jour(x.debut)<=auj&&jour(x.debut)>=dateJour(-7));
  zone.innerHTML=`<button type="button" id="evaluer">🔄 Évaluer les pronostics</button><div class="onglets">${[["f","⚽ Football"],["b","🏀 Basket"]].map(([k,n])=>`<button type="button" data-es="${k}" aria-pressed="${k===sportEval}">${n}</button>`).join("")}</div><div id="ejours">${Array.from({length:15},(_,i)=>i-7).map(n=>`<button type="button" data-e="${n}" aria-pressed="${n===choisi}">${nomJour(n)}</button>`).join("")}</div>`+
-  bilan(new Date(date+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"}),duJour)+
+  bilan(new Date(date+"T12:00:00Z").toLocaleDateString(window.LOC,{timeZone:TZ,weekday:"long",day:"numeric",month:"long"}),duJour)+
   (duJour.map(ligne).join("")||`<p class="lead">${choisi<0?"Aucun pronostic enregistré pour ce jour.":"Aucun pronostic pour ce jour pour le moment."}</p>`)+
   bilan("Total des 7 derniers jours",passes)+
   '<p class="mini">Seuls les pronostics enregistrés avant le match sont comptés : ceux de l’historique commun et ceux de ce téléphone.</p>';
@@ -298,7 +299,7 @@ const $=id=>document.getElementById(id);
 const TZ="Africa/Douala";
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const jour=d=>new Intl.DateTimeFormat("en-CA",{timeZone:TZ}).format(new Date(d));
-const heure=d=>new Date(d).toLocaleTimeString("fr-FR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
+const heure=d=>new Date(d).toLocaleTimeString(window.LOC,{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
 const LABEL={"1":"Victoire domicile","N":"Match nul","2":"Victoire extérieur","+1.5":"Plus de 1,5 but","+2.5":"Plus de 2,5 buts"};
 const gagne=(p,h,a)=>({"1":h>a,"N":h===a,"2":a>h,"+1.5":h+a>1,"+2.5":h+a>2})[p];
 const score=m=>m.score.regularTime||m.score.fullTime;
@@ -379,13 +380,13 @@ window.voirJour=()=>{const l=tous.filter(m=>jour(m.utcDate)===dateJour(window.jo
  $("list").innerHTML=grouper(l)||'<p class="lead">Aucun match des grands championnats ce jour-là.</p>'};
 (()=>{
  const barre=$("jours");
- const nomJour=n=>({"-1":"Hier","0":"Aujourd’hui","1":"Demain","2":"Après-demain"})[n]||new Date(Date.now()+n*86400000).toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"short",day:"numeric",month:"short"});
+ const nomJour=n=>({"-1":"Hier","0":"Aujourd’hui","1":"Demain","2":"Après-demain"})[n]||new Date(Date.now()+n*86400000).toLocaleDateString(window.LOC,{timeZone:TZ,weekday:"short",day:"numeric",month:"short"});
  barre.innerHTML=Array.from({length:15},(_,i)=>i-7).map(n=>`<button type="button" data-j="${n}">${nomJour(n)}</button>`).join("");
  const choisir=n=>{
   window.jourSel=n;
   barre.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.j)===n));
   setTimeout(()=>{const b=barre.querySelector(`[data-j="${n}"]`);barre.scrollLeft=b.offsetLeft-barre.clientWidth/2+b.clientWidth/2},50);
-  const date=new Date(Date.now()+n*86400000).toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});
+  const date=new Date(Date.now()+n*86400000).toLocaleDateString(window.LOC,{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});
   $("titre-jour").textContent=(n>=-1&&n<=2?nomJour(n)+" · ":"")+date;
   window.voirJour();dispatchEvent(new Event("jour"));
  };
@@ -408,13 +409,13 @@ async function charger(){
   $("demain").innerHTML=grouper(dm)||'<p class="lead">Aucun match disponible demain.</p>';
   const apres={};
   matches.filter(m=>jour(m.utcDate)>jour(Date.now()+86400000)).forEach(m=>(apres[jour(m.utcDate)]??=[]).push(m));
-  $("demain").innerHTML+=Object.keys(apres).sort().map(j=>`<h2>${new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})}</h2>${grouper(apres[j])}`).join("");
+  $("demain").innerHTML+=Object.keys(apres).sort().map(j=>`<h2>${new Date(j+"T12:00:00Z").toLocaleDateString(window.LOC,{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})}</h2>${grouper(apres[j])}`).join("");
   const en=matches.filter(m=>["IN_PLAY","PAUSED"].includes(m.status));
   $("live").innerHTML=grouper(en)||'<p class="lead">Aucun match en direct pour le moment.</p>';
   const limite=jour(Date.now()-7*86400000),jours={};
   matches.filter(m=>m.status==="FINISHED"&&jour(m.utcDate)>=limite).reverse().forEach(m=>(jours[jour(m.utcDate)]??=[]).push(m));
   const ouverts=new Set([...document.querySelectorAll("#week details[open]")].map(d=>d.dataset.j));
-  $("week").innerHTML=Object.keys(jours).sort().reverse().map(j=>`<details data-j="${j}" ${ouverts.has(j)?"open":""}><summary class="card" style="cursor:pointer;font-weight:700">${new Date(j+"T12:00:00Z").toLocaleDateString("fr-FR",{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})} · ${jours[j].length} match(s)</summary>${grouper(jours[j])}</details>`).join("")||'<p class="lead">Aucun match terminé sur cette période.</p>';
+  $("week").innerHTML=Object.keys(jours).sort().reverse().map(j=>`<details data-j="${j}" ${ouverts.has(j)?"open":""}><summary class="card" style="cursor:pointer;font-weight:700">${new Date(j+"T12:00:00Z").toLocaleDateString(window.LOC,{timeZone:TZ,weekday:"long",day:"numeric",month:"long"})} · ${jours[j].length} match(s)</summary>${grouper(jours[j])}</details>`).join("")||'<p class="lead">Aucun match terminé sur cette période.</p>';
   tous=matches;voirFavoris();
   for(const m of matches){
    const s=score(m),manuel=prono(m),pari=manuel?manuel.signal:auto[m.id]?.signal;
@@ -433,7 +434,7 @@ async function charger(){
   $("results").innerHTML=grouper(passes)||'<p class="lead">Pas encore de résultats.</p>';
  }catch(e){$("live").innerHTML='<p class="lead">Direct indisponible.</p>';$("list").innerHTML='<p class="lead">Impossible de charger les matchs. Réessayez dans une minute.</p>'}
 }
-$("date").textContent=new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"});
+$("date").textContent=new Date().toLocaleDateString(window.LOC,{day:"numeric",month:"short",year:"numeric"});
 const menu=$("menu"),burger=$("burger");
 const toggle=o=>{menu.hidden=!o;burger.setAttribute("aria-expanded",o)};
 burger.onclick=()=>toggle(menu.hidden);
@@ -481,8 +482,8 @@ if(/iphone|ipad|ipod/i.test(navigator.userAgent)){document.getElementById("itext
 <script>
 (()=>{
 const tick=()=>{const d=new Date();
-document.getElementById("date").textContent=d.toLocaleDateString("fr-FR",{timeZone:"Africa/Douala",day:"numeric",month:"short",year:"numeric"});
-document.getElementById("horloge").textContent=d.toLocaleTimeString("fr-FR",{timeZone:"Africa/Douala",hour:"2-digit",minute:"2-digit",second:"2-digit"})};
+document.getElementById("date").textContent=d.toLocaleDateString(window.LOC,{timeZone:"Africa/Douala",day:"numeric",month:"short",year:"numeric"});
+document.getElementById("horloge").textContent=d.toLocaleTimeString(window.LOC,{timeZone:"Africa/Douala",hour:"2-digit",minute:"2-digit",second:"2-digit"})};
 tick();setInterval(tick,1000);
 })();
 </script>
@@ -522,7 +523,7 @@ document.getElementById("pub").onclick=()=>{const l=document.getElementById("pub
 </script>
 <script>
 (()=>{
-const url=encodeURIComponent(location.origin+"/"),texte=encodeURIComponent("Découvrez AKRPRONOS : matchs, scores et analyses football (18+).");
+const url=encodeURIComponent(location.origin+"/"),texte=encodeURIComponent(window.LOC==="en-GB"?"Discover AKRPRONOS: football matches, scores and analyses (18+).":"Découvrez AKRPRONOS : matchs, scores et analyses football (18+).");
 document.getElementById("wa").href="https://wa.me/?text="+texte+"%20"+url;
 document.getElementById("tg").href="https://t.me/share/url?url="+url+"&text="+texte;
 })();
@@ -534,7 +535,7 @@ const tick=()=>document.querySelectorAll(".rebours").forEach(p=>{
  const t=Math.floor((new Date(p.dataset.debut)-Date.now())/1000);
  let texte="Coup d’envoi imminent";
  if(t>0){const j=Math.floor(t/86400);texte="⏱ Début dans "+(j?j+" j ":"")+deux(Math.floor(t%86400/3600))+" h "+deux(Math.floor(t%3600/60))+" min "+deux(t%60)+" s"}
- if(p.textContent!==texte)p.textContent=texte;
+ if(p.dataset.vu!==texte){p.dataset.vu=texte;p.textContent=texte}
 });
 setInterval(tick,1000);
 new MutationObserver(tick).observe(document.querySelector("main"),{childList:true,subtree:true});
@@ -548,7 +549,7 @@ const texte=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const image=u=>/^https:\/\//.test(u||"")?`<img src="${texte(u)}" alt="" width="48" height="48" loading="lazy" onerror="this.style.visibility='hidden'">`:"";
 function carte(m){
  const avenir=m.etat==="NS",fini=["FT","AET","PEN","AOT","AP"].includes(m.etat),annule=["PST","CANC","ABD","POST","SUSP"].includes(m.etat);
- const heure=new Date(m.debut).toLocaleString("fr-FR",{timeZone:"Africa/Douala",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+ const heure=new Date(m.debut).toLocaleString(window.LOC,{timeZone:"Africa/Douala",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
  const etat=fini?"Terminé":annule?"Reporté / annulé":avenir||m.etat==="TBD"?heure:"En cours";
  return `<article class="card"><div class="top"><span>${texte(m.ligue)} · ${texte(m.pays)}</span><span>${etat}</span></div><div class="affiche"><div>${image(m.domLogo)}<span>${texte(m.dom)}</span></div><b>${m.sd!=null&&m.se!=null?texte(m.sd)+" - "+texte(m.se):"–"}</b><div>${image(m.extLogo)}<span>${texte(m.ext)}</span></div></div>${avenir?`<p class="rebours" data-debut="${texte(m.debut)}"></p>`:""}</article>`;
 }
@@ -593,7 +594,7 @@ const img=u=>/^https:\/\//.test(u||"")?`<img src="${t(u)}" alt="" width="48" hei
 const barre=(nom,v)=>`<div class="pb"><span>${nom}</span><i><u style="width:${n(v)}%"></u></i><b>${n(v)} %</b></div>`;
 function carte(m){
  const debut=new Date(m.debut),avenir=debut>Date.now(),reporte=/postpon|cancel|susp/i.test(m.statut),p=m.prono;
- const etat=m.direct?"En direct":reporte?"Reporté":avenir?debut.toLocaleString("fr-FR",{timeZone:"Africa/Douala",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"Terminé";
+ const etat=m.direct?"En direct":reporte?"Reporté":avenir?debut.toLocaleString(window.LOC,{timeZone:"Africa/Douala",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"Terminé";
  const mid=!avenir&&m.sd!=null&&m.se!=null?`${n(m.sd)} - ${n(m.se)}`:"–";
  const signal=p&&Math.max(p.p1,p.p2)>=65?`Victoire ${t(p.p1>p.p2?m.dom:m.ext)} (${Math.max(p.p1,p.p2)} %)`:"Match indécis, pas de signal";
  const an=p?`<div class="pick"><span>Signal auto</span><span><b>${signal}</b></span></div><details class="an"><summary>Voir l’analyse détaillée</summary>${barre(t(m.dom),p.p1)}${barre(t(m.ext),p.p2)}
@@ -636,7 +637,7 @@ const barre=(nom,v)=>`<div class="pb"><span>${nom}</span><i><u style="width:${n(
 function carte(m){
  const p=m.prono,d=t(m.dom),e=t(m.ext);
  const signal=!p?"":p.p1>=55?`Victoire ${d} (${n(p.p1)} %)`:p.p2>=55?`Victoire ${e} (${n(p.p2)} %)`:p.o25>=55?`Plus de 2,5 buts (${n(p.o25)} %)`:p.o15>=70?`Plus de 1,5 but (${n(p.o15)} %)`:"Match indécis, pas de signal";
- const quand=new Date(m.debut).toLocaleString("fr-FR",{timeZone:"Africa/Douala",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+ const quand=new Date(m.debut).toLocaleString(window.LOC,{timeZone:"Africa/Douala",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
  if(!p)return `<article class="card"><div class="top"><span>${t(m.ligue)}</span><span>Terminé</span></div><div class="affiche"><div>${img(m.domLogo)}<span>${d}</span></div><b>${n(m.sd)} - ${n(m.se)}</b><div>${img(m.extLogo)}<span>${e}</span></div></div></article>`;
  return `<article class="card"><div class="top"><span>${t(m.ligue)}</span><span>${quand}</span></div><div class="affiche"><div>${img(m.domLogo)}<span>${d}</span></div><b>–</b><div>${img(m.extLogo)}<span>${e}</span></div></div><p class="rebours" data-debut="${t(m.debut)}"></p><div class="pick"><span>Signal auto</span><span><b>${signal}</b></span></div>
 <details class="an"><summary>Voir l’analyse détaillée</summary><h3>Probabilités</h3>${barre(d,p.p1)}${barre("Match nul",p.pn)}${barre(e,p.p2)}${barre("Plus de 1,5 but",p.o15)}${barre("Plus de 2,5 buts",p.o25)}${barre("Les deux marquent",p.btts)}
@@ -671,7 +672,7 @@ const zone=document.getElementById("plive"),main=document.querySelector("main");
 const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const img=u=>/^https:\/\//.test(u||"")?`<img src="${t(u)}" alt="" width="48" height="48" loading="lazy" onerror="this.style.visibility='hidden'">`:"";
 function carte(m,direct){
- const quand=direct?(m.etat==="HT"||m.minute==="HT"?"Mi-temps":m.minute?t(m.minute)+"’":"En cours"):new Date(m.debut).toLocaleTimeString("fr-FR",{timeZone:"Africa/Douala",hour:"2-digit",minute:"2-digit"});
+ const quand=direct?(m.etat==="HT"||m.minute==="HT"?"Mi-temps":m.minute?t(m.minute)+"’":"En cours"):new Date(m.debut).toLocaleTimeString(window.LOC,{timeZone:"Africa/Douala",hour:"2-digit",minute:"2-digit"});
  return `<article class="card"><div class="top"><span>${t(m.ligue)}${m.pays?" · "+t(m.pays):""}</span><span>${quand}</span></div><div class="affiche"><div>${img(m.domLogo)}<span>${t(m.dom)}</span></div><b>${direct&&m.sd!=null&&m.se!=null?t(m.sd)+" - "+t(m.se):"–"}</b><div>${img(m.extLogo)}<span>${t(m.ext)}</span></div></div>${direct?"":`<p class="rebours" data-debut="${t(m.debut)}"></p>`}</article>`;
 }
 async function charger(){
@@ -712,6 +713,7 @@ addEventListener("hashchange",charger);charger();setInterval(charger,60000);
 <button type="button" id="c-sortir">Se déconnecter</button> <button type="button" id="c-supprimer">Supprimer mon compte</button>
 </div>
 <p class="mini" id="p-info" role="status"></p>
+<h3>🌍 Langue / Language</h3><div class="onglets"><button type="button" data-lang="fr">🇫🇷 Français</button><button type="button" data-lang="en">🇬🇧 English</button></div>
 <h3>🎨 Thème</h3><div class="themes"><button type="button" data-choix="marine"><i style="background:linear-gradient(135deg,#13213a 50%,#19d3ae 50%,#19d3ae 75%,#d4ff3f 75%)"></i>Nuit marine</button><button type="button" data-choix="or"><i style="background:linear-gradient(135deg,#0d0d0f 50%,#f5c542 50%,#f5c542 75%,#ffe08a 75%)"></i>Noir et or</button><button type="button" data-choix="stade"><i style="background:linear-gradient(135deg,#0b2118 50%,#3ddc84 50%,#3ddc84 75%,#eaff6b 75%)"></i>Vert stade</button><button type="button" data-choix="neon"><i style="background:linear-gradient(135deg,#1a1030 50%,#c77dff 50%,#c77dff 75%,#5ef2ff 75%)"></i>Violet néon</button><button type="button" data-choix="clair"><i style="background:linear-gradient(135deg,#f3f5f9 50%,#0b7a63 50%,#0b7a63 75%,#1d4ed8 75%)"></i>Clair</button></div>
 </div></div>
 <style>
@@ -842,12 +844,12 @@ const $=id=>document.getElementById(id),TZ="Africa/Douala";
 const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const img=u=>/^https:\/\//.test(u||"")?`<img src="${t(u)}" alt="" loading="lazy" onerror="this.remove()">`:"";
 let sport="foot",choisi=0;const garde={};
-const date=(n,o)=>new Date(Date.now()+n*86400000).toLocaleDateString("fr-FR",{timeZone:TZ,...o});
+const date=(n,o)=>new Date(Date.now()+n*86400000).toLocaleDateString(window.LOC,{timeZone:TZ,...o});
 const nomJour=n=>({"-1":"Hier","0":"Aujourd’hui","1":"Demain","2":"Après-demain"})[n]||date(n,{weekday:"short",day:"numeric",month:"short"});
 const barre=$("sjours");
 barre.innerHTML=Array.from({length:15},(_,i)=>i-7).map(n=>`<button type="button" data-n="${n}">${nomJour(n)}</button>`).join("");
 function ligne(m){
- const heure=m.etat==="direct"?'<span class="vif">Direct</span>':m.etat==="fini"?"Fin":m.etat==="reporte"?"Reporté":new Date(m.debut).toLocaleTimeString("fr-FR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
+ const heure=m.etat==="direct"?'<span class="vif">Direct</span>':m.etat==="fini"?"Fin":m.etat==="reporte"?"Reporté":new Date(m.debut).toLocaleTimeString(window.LOC,{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
  const s=v=>(m.etat==="fini"||m.etat==="direct")&&v!=null?t(v):"–";
  return `<div class="sc"><time>${heure}</time><span>${img(m.domLogo)}${t(m.dom)}</span><b>${s(m.sd)}</b><span>${img(m.extLogo)}${t(m.ext)}</span><b>${s(m.se)}</b></div>`;
 }
@@ -890,5 +892,135 @@ if(location.hash==="#semaine")setTimeout(choisir,0);
 setInterval(()=>{if(choisi===0)charger()},120000);
 })();
 </script>
+<script>
+(()=>{
+/* Logos des championnats : ceux des fournisseurs, sinon un badge aux initiales */
+const logos={},sur=u=>/^https:\/\//.test(u||"");
+const noter=d=>{
+ for(const m of d?.matches||[]){
+  const c=m.competition;
+  if(c&&sur(c.emblem))logos[c.name]=c.emblem;
+  if(m.ligue&&sur(m.ligueLogo))logos[m.ligue]=m.ligueLogo;
+ }
+};
+const vraiFetch=window.fetch.bind(window);
+window.fetch=async(...a)=>{const r=await vraiFetch(...a);if(String(a[0]).startsWith("/api/")&&r.ok)try{noter(await r.clone().json())}catch(e){}return r};
+function badge(nom){
+ const s=document.createElement("span");s.className="lbadge";s.setAttribute("aria-hidden","true");
+ const mots=nom.replace(/[^\p{L}\p{N} ]/gu," ").split(/\s+/).filter(Boolean);
+ s.textContent=(mots.length>1?mots[0][0]+mots[mots.length-1][0]:(mots[0]||"?").slice(0,2)).toUpperCase();
+ s.style.background=`hsl(${[...nom].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0)} 55% 40%)`;
+ return s;
+}
+function decorer(e){
+ if(e.closest("#eval")||e.querySelector("img,.lbadge"))return;
+ const texte=[...e.childNodes].find(n=>n.nodeType===3&&n.textContent.trim());if(!texte)return;
+ const nom=texte.textContent.trim(),url=logos[nom]||logos[nom.split(" · ")[0]];
+ if(!url)return e.prepend(badge(nom));
+ const i=document.createElement("img");i.src=url;i.alt="";i.width=24;i.height=24;i.onerror=()=>i.replaceWith(badge(nom));e.prepend(i);
+}
+/* Version anglaise */
+const anglais=window.LOC==="en-GB";
+const D={
+"Entrer":"Enter","En direct":"Live","● En direct":"● Live","Pronostics":"Predictions","Résultats":"Results","Scores":"Scores","Notre méthode":"Our method","Notre méthode ↗":"Our method ↗",
+"Signal football":"Football signal","Lire le match.":"Read the match.","Jouer le signal.":"Play the signal.",
+"Les pronostics football qui vont à l’essentiel. Une lecture claire, des signaux précis, avant le coup d’envoi.":"Football predictions that go straight to the point. A clear reading and precise signals before kick-off.",
+"Voir les pronostics ↗":"See predictions ↗","Code promo 1xBet":"1xBet promo code","Saisissez ce code à l’inscription sur 1xBet. AKRPRONOS peut recevoir une commission.":"Enter this code when you sign up on 1xBet. AKRPRONOS may receive a commission.",
+"Copier le code":"Copy code","Chargement…":"Loading…","⚽ Voir tous les autres championnats":"⚽ See all other leagues",
+"« Signal auto » : estimation calculée à partir des buts au classement, sans tenir compte des blessures. Aucun gain garanti.":"“Auto signal”: an estimate based on league table goals, ignoring injuries. No winnings guaranteed.",
+"Demain":"Tomorrow","Hier":"Yesterday","Aujourd’hui":"Today","Après-demain":"In 2 days","Mes favoris":"My favourites",
+"On n’essaie pas de deviner un vainqueur à l’instinct : on estime la probabilité d’un scénario, puis on la compare à la cote.":"We don’t guess a winner by instinct: we estimate the probability of a scenario, then compare it with the odds.",
+"1. Statistiques":"1. Statistics","2. Contexte":"2. Context","3. Tactique et historique":"3. Tactics and history","4. Value bet":"4. Value bet","5. Gestion du budget":"5. Budget management",
+"Forme des 5 à 10 derniers matchs, à domicile et à l’extérieur. Moyenne de buts marqués et encaissés. Les xG, s’ils sont trouvés ailleurs, mesurent la qualité des occasions.":"Form over the last 5 to 10 matches, home and away. Average goals scored and conceded. xG, if you find them elsewhere, measure chance quality.",
+"Blessés et suspendus, enjeu du match (titre, maintien), fatigue et calendrier.":"Injuries and suspensions, what is at stake (title, survival), fatigue and schedule.",
+"Style de jeu (possession ou contre-attaque) et face-à-face des 2 ou 3 dernières saisons.":"Playing style (possession or counter-attack) and head-to-head over the last 2 or 3 seasons.",
+"Probabilité de la cote = 100 ÷ cote. Exemple : cote 1,80 = 55,5 %. Si votre estimation est 60 %, il y a une value. Si elle est plus basse, évitez le match.":"Odds probability = 100 ÷ odds. Example: odds 1.80 = 55.5%. If your estimate is 60%, there is value. If it is lower, skip the match.",
+"N’utilisez que de l’argent de loisir. Misez une petite part fixe, de 1 à 5 % de ce budget par pari. Préférez les paris simples aux longs combinés.":"Only use leisure money. Stake a small fixed share, 1 to 5% of that budget per bet. Prefer single bets to long accumulators.",
+"Les xG, les absences et la tactique ne sont pas fournis par nos données : vérifiez-les avant le match. Un carton rouge, un penalty ou une blessure peuvent tout changer. Parier comporte un risque de perte.":"Our data does not include xG, absences or tactics: check them before the match. A red card, a penalty or an injury can change everything. Betting carries a risk of loss.",
+"Autres matchs":"Other matches","⚽ Plus de football":"⚽ More football","Plus de football":"More football","Faites connaître AKRPRONOS":"Spread the word about AKRPRONOS","Partager sur WhatsApp":"Share on WhatsApp","Partager sur Telegram":"Share on Telegram",
+"Profitez de nos analyses et utilisez le code promo":"Enjoy our analyses and use the promo code","sur 1xBet.":"on 1xBet.","Parier comporte un risque de perte.":"Betting carries a risk of loss.",
+"Réservé aux plus de 18 ans seulement.":"For people over 18 only.","Créé par":"Created by","Installer AKRPRONOS sur votre écran d’accueil ?":"Add AKRPRONOS to your home screen?","Installer":"Install","Plus tard":"Later",
+"Accueil":"Home","Direct":"Live","Pronos":"Picks","Favoris":"Favourites","Méthode":"Method",
+"⚙️ Paramètres":"⚙️ Settings","👤 Mon compte":"👤 My account","Invité":"Guest","Pseudo":"Username","Mot de passe (6 caractères minimum)":"Password (at least 6 characters)","J’ai 18 ans ou plus (pour créer un compte)":"I am 18 or older (to create an account)",
+"Se connecter":"Log in","Créer mon compte":"Create my account","Aucun e-mail demandé : un mot de passe oublié ne peut pas être récupéré. N’utilisez pas celui de votre compte 1xBet ou Mobile Money.":"No e-mail needed, so a forgotten password cannot be recovered. Do not reuse your 1xBet or Mobile Money password.",
+"Avatar, thème et favoris sont gardés dans votre compte.":"Your avatar, theme and favourites are saved in your account.","Se déconnecter":"Log out","Supprimer mon compte":"Delete my account","🎨 Thème":"🎨 Theme","Nuit marine":"Navy night","Noir et or":"Black and gold","Vert stade":"Stadium green","Violet néon":"Neon purple","Clair":"Light",
+"Gagnés":"Won","Perdus":"Lost","En attente":"Pending","⏳ En attente":"⏳ Pending","Réussite":"Success","✅ Gagné":"✅ Won","❌ Perdu":"❌ Lost","Gagné":"Won","Perdu":"Lost",
+"🔄 Évaluer les pronostics":"🔄 Check predictions","Évaluation…":"Checking…","Total des 7 derniers jours":"Last 7 days total","Vos pronostics manuels":"Your manual predictions",
+"Seuls les pronostics enregistrés avant le match sont comptés : ceux de l’historique commun et ceux de ce téléphone.":"Only predictions saved before the match are counted: from the shared history and from this phone.",
+"Aucun pronostic enregistré pour ce jour.":"No prediction saved for this day.","Aucun pronostic pour ce jour pour le moment.":"No prediction for this day yet.",
+"Terminé":"Full time","Terminés : pronostic et résultat":"Finished: prediction and result","Terminés : pronostic et résultat (autres championnats)":"Finished: prediction and result (other leagues)","Fin":"FT","Reporté":"Postponed","Reporté / annulé":"Postponed / cancelled","En cours":"In play","Mi-temps":"Half-time","Signal":"Signal","Signal auto":"Auto signal","Match indécis, pas de signal":"Too close to call, no signal",
+"Voir l’analyse détaillée":"See detailed analysis","Propositions du programme":"Program suggestions","Résultat le plus probable":"Most likely result","Nombre de buts":"Number of goals","Scores exacts possibles":"Possible exact scores",
+"Un score exact se réalise rarement : même le premier proposé a beaucoup plus de chances d’être faux que juste.":"Exact scores rarely happen: even the top one is far more likely to be wrong than right.",
+"Autres analyses":"More analyses","Les deux marquent":"Both teams score","Moins de 3,5 buts":"Under 3.5 goals","Plus de 1,5 but":"Over 1.5 goals","Plus de 2,5 buts":"Over 2.5 goals","Match nul":"Draw",
+"Tendances des derniers matchs":"Recent match trends","Les deux ont marqué":"Both scored","Sans encaisser":"Clean sheet","Sans marquer":"Failed to score",
+"1. Forme et dynamique":"1. Form and momentum","6 derniers":"Last 6","Dom. / Ext.":"Home / Away","Rang moyen des adversaires":"Average opponent rank",
+"V = victoire, N = nul, D = défaite. Le match le plus récent est à droite.":"V = win, N = draw, D = loss. The latest match is on the right.",
+"2. Face-à-face":"2. Head-to-head","Pas encore de face-à-face cette saison.":"No head-to-head yet this season.","3. Statistiques":"3. Statistics","Buts marqués / match":"Goals scored / match","Buts encaissés / match":"Goals conceded / match","Buts en 1re période":"First-half goals","Buts attendus (modèle)":"Expected goals (model)",
+"4. Contexte":"4. Context","Classement":"Ranking","Jours depuis le dernier match":"Days since last match","Calendrier chargé":"Busy schedule","Reposé":"Rested","Enjeu":"Stakes","Haut de tableau":"Top of table","À vérifier":"To check",
+"5. Effectif et tactique":"5. Squad and tactics","Blessures, suspensions, compositions et style de jeu : non disponibles ici. Vérifiez-les avant le match.":"Injuries, suspensions, line-ups and playing style are not available here. Check them before the match.",
+"6. Probabilités et value":"6. Probabilities and value","Probabilités":"Probabilities","Statistiques":"Statistics","Forme":"Form","Points":"Points","Victoires / défaites":"Wins / losses","Points attendus":"Expected points",
+"Estimation à partir des matchs de la saison dans cette compétition, sans xG ni absences. Une value calculée n’est pas un gain assuré.":"Estimate from this season’s matches in this competition, without xG or absences. Calculated value is not a sure win.",
+"Estimation à partir du classement. Blessures et absences non prises en compte. Aucun gain garanti.":"Estimate from the league table. Injuries and absences ignored. No winnings guaranteed.",
+"Estimation à partir du classement et des derniers matchs. Blessures et absences non prises en compte. Un score exact se réalise rarement. Aucun gain garanti.":"Estimate from the table and recent matches. Injuries and absences ignored. Exact scores rarely happen. No winnings guaranteed.",
+"Autres championnats":"Other leagues","Chargement des autres championnats…":"Loading other leagues…","Aucun autre championnat à afficher pour ce jour.":"No other league to show for this day.","Autres championnats indisponibles pour ce jour.":"Other leagues unavailable for this day.",
+"Aucun match des grands championnats ce jour-là.":"No major league match that day.","Aucun match disponible demain.":"No match available tomorrow.","Aucun match en direct pour le moment.":"No live match right now.","Aucun match terminé sur cette période.":"No finished match in this period.",
+"Match du jour":"Match of the day","Pas encore de résultats.":"No results yet.","Direct indisponible.":"Live unavailable.","Impossible de charger les matchs. Réessayez dans une minute.":"Could not load matches. Try again in a minute.",
+"En attendant : prochains coups d’envoi":"Meanwhile: next kick-offs","Scores de ces championnats actualisés environ toutes les 10 minutes.":"Scores for these leagues update about every 10 minutes.",
+"Aucun match de basket ce jour-là.":"No basketball match that day.","Aucun match trouvé.":"No match found.","Matchs indisponibles pour le moment. Le quota du jour est peut-être atteint.":"Matches unavailable right now. Today’s quota may be used up.",
+"Chargement des scores…":"Loading scores…","Scores indisponibles pour ce jour.":"Scores unavailable for this day.","Liste partielle : un fournisseur n’a pas répondu pour ce jour.":"Partial list: one provider did not answer for this day.",
+"Aucun match ce jour-là.":"No match that day.","Aucun match trouvé":"No match found","Touchez ☆ à côté d’une équipe pour la suivre.":"Tap ☆ next to a team to follow it.","Aucun match de vos équipes sur cette période.":"No match for your teams in this period.",
+"Comptes indisponibles pour le moment.":"Accounts unavailable right now.","Comptes indisponibles.":"Accounts unavailable.","Pseudo : 3 caractères minimum.":"Username: at least 3 characters.","Mot de passe : 6 caractères minimum.":"Password: at least 6 characters.","Cochez la case « J’ai 18 ans ou plus ».":"Tick the “I am 18 or older” box.",
+"Ce navigateur ne permet pas de rester connecté.":"This browser cannot keep you logged in.","✓ Compte créé. Bienvenue !":"✓ Account created. Welcome!","✓ Vous êtes connecté.":"✓ You are logged in.","Vous êtes déconnecté.":"You are logged out.","Appuyez encore pour confirmer":"Tap again to confirm","Compte supprimé.":"Account deleted.","Patientez…":"Please wait…",
+"Pseudo : 3 à 20 lettres ou chiffres, sans espace.":"Username: 3 to 20 letters or digits, no spaces.","Ce pseudo est déjà pris.":"This username is taken.","Pseudo ou mot de passe incorrect.":"Wrong username or password.","Trop d’essais. Réessayez dans 15 minutes.":"Too many attempts. Try again in 15 minutes.","Session expirée. Reconnectez-vous.":"Session expired. Log in again.","Trop de comptes créés. Réessayez demain.":"Too many accounts created. Try again tomorrow.",
+"Coup d’envoi imminent":"Kick-off any moment","Code copié":"Code copied","✓ Code copié":"✓ Code copied","Copié":"Copied","Appui long sur 1AKR pour copier":"Long-press 1AKR to copy","✓ 1AKR COPIÉ":"✓ 1AKR COPIED",
+"Pour installer : touchez Partager, puis « Sur l’écran d’accueil ».":"To install: tap Share, then “Add to Home Screen”.",
+"Chercher une équipe ou un championnat":"Search a team or league","Chercher une équipe ou un pays":"Search a team or country","Choisir le jour":"Choose the day","Paramètres":"Settings","Fermer":"Close","Menu principal":"Main menu"};
+const R=[
+ [/Code promo 1xBet/g,"1xBet promo code"],[/Victoire domicile/g,"Home win"],[/Victoire extérieur/g,"Away win"],[/Victoire /g,"Win: "],[/Match nul/g,"Draw"],
+ [/Plus de 1,5 but(s)?/g,"Over 1.5 goals"],[/Plus de 2,5 buts/g,"Over 2.5 goals"],[/Plus de 2,5/g,"Over 2.5"],[/Moins de 2,5/g,"Under 2.5"],
+ [/(\d+) but\(s\) au total/g,"$1 goal(s) in total"],[/^Domicile/,"Home"],[/^Extérieur/,"Away"],[/ ou nul$/," or draw"],[/12 : pas de nul/,"12: no draw"],[/ sans encaisser$/," clean sheet"],
+ [/Match équilibré, sans favori net\./g,"Balanced match, no clear favourite."],[/ part favori avec une marge nette\./g," is the clear favourite."],[/ part favori\./g," is the favourite."],
+ [/Profil ouvert\./g,"Open game."],[/Profil fermé, peu de buts attendus\./g,"Tight game, few goals expected."],[/Nombre de buts incertain\./g,"Goal count uncertain."],
+ [/Signal retenu : /g,"Selected signal: "],[/Aucun signal retenu : match trop indécis\./g,"No signal: too close to call."],
+ [/Pronostic au départ :/g,"Original prediction:"],[/Pronostic :/g,"Prediction:"],[/Cote proposée pour/g,"Odds offered for"],[/^Cote = /,"Odds = "],[/Modèle = /g,"Model = "],
+ [/✅ Value : pari intéressant selon le modèle\./g,"✅ Value: interesting bet according to the model."],[/❌ Pas de value : mieux vaut éviter\./g,"❌ No value: better to skip."],
+ [/Total de points attendu : environ/g,"Expected total points: about"],[/⏱ Début dans/g,"⏱ Starts in"],[/(\d+) j (?=\d\d h)/g,"$1 d "],
+ [/Matchs de basket indisponibles pour ce jour\./g,"Basketball matches unavailable for this day."],[/Bonjour (.+) !$/,"Hello $1!"],[/(\d),(\d)/g,"$1.$2"]
+];
+const longues=Object.keys(D).filter(k=>k.length>14).sort((a,b)=>b.length-a.length);
+function traduire(s){
+ const propre=s.replace(/\s+/g," ").trim();if(!propre)return s;
+ if(Object.hasOwn(D,propre))return D[propre]===propre?s:s.replace(s.trim(),()=>D[propre]);
+ let r=s;for(const k of longues)if(r.includes(k))r=r.split(k).join(D[k]);
+ for(const [a,b] of R)r=r.replace(a,b);
+ return r;
+}
+function texte(n){
+ if(n.parentElement?.closest("script,style,textarea"))return;
+ const v=traduire(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v;
+}
+function attributs(e){
+ for(const a of ["placeholder","aria-label"]){const v=e.getAttribute(a);if(v){const w=traduire(v);if(w!==v)e.setAttribute(a,w)}}
+}
+function passer(n){
+ if(n.nodeType===3){if(anglais)texte(n);return}
+ if(n.nodeType!==1)return;
+ if(n.matches(".champ"))decorer(n);
+ n.querySelectorAll(".champ").forEach(decorer);
+ if(!anglais)return;
+ attributs(n);n.querySelectorAll("[placeholder],[aria-label]").forEach(attributs);
+ const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),l=[];while(w.nextNode())l.push(w.currentNode);l.forEach(texte);
+}
+new MutationObserver(m=>{for(const x of m){
+ if(x.type==="characterData"){if(anglais)texte(x.target)}else x.addedNodes.forEach(passer);
+}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+passer(document.body);
+document.querySelectorAll("[data-lang]").forEach(b=>{
+ b.setAttribute("aria-pressed",b.dataset.lang===(anglais?"en":"fr"));
+ b.onclick=()=>{try{localStorage.setItem("langue",b.dataset.lang)}catch(e){}location.reload()};
+});
+})();
+</script>
+<style>.lbadge{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font:800 .7rem/1 var(--body);flex:none;margin-right:8px;vertical-align:middle;letter-spacing:0}.champ img{vertical-align:middle;margin-right:8px;flex:none}.champ .lbadge,.champ img{margin-right:8px}</style>
 </body>
 </html>
