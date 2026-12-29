@@ -561,9 +561,77 @@ async function compte(request, env) {
   return rep({ pseudo: user.pseudo, profil: user.profil });
 }
 
+// ---------- Scores : tous les matchs d'un jour ; les jours terminés sont gardés dans la base ----------
+async function scoresJour(env, s, d) {
+  const date = jourDouala(d), cle = "sc:" + s + ":" + date;
+  if (d < 0 && env.BASE) {
+    const garde = await env.BASE.get(cle);
+    if (garde) return JSON.parse(garde);
+  }
+  const etat = (fini, direct, reporte) => fini ? "fini" : direct ? "direct" : reporte ? "reporte" : "avenir";
+  let liste = [], complet = true;
+  if (s === "foot") {
+    globalThis.process ??= { env: {} };
+    process.env.FOOTBALL_API_KEY = env.FOOTBALL_API_KEY;
+    const principal = await appeler(matchs);
+    if (!principal) complet = false;
+    for (const m of principal?.matches || []) {
+      if (jourDe(m.utcDate) !== date) continue;
+      const sc = m.score?.regularTime || m.score?.fullTime || {};
+      liste.push({ debut: m.utcDate, ligue: m.competition.name, pays: "", main: true,
+        etat: etat(m.status === "FINISHED", ["IN_PLAY", "PAUSED"].includes(m.status), ["POSTPONED", "CANCELLED", "SUSPENDED"].includes(m.status)),
+        dom: m.homeTeam.shortName || m.homeTeam.name, domLogo: m.homeTeam.crest,
+        ext: m.awayTeam.shortName || m.awayTeam.name, extLogo: m.awayTeam.crest, sd: sc.home, se: sc.away });
+    }
+    try {
+      const autresMatchs = await relais(
+        async () => (await footApi(env, d)).map(footDeSportApi),
+        async () => (await apiSports(env, "foot", d)).map(x => deApiSports(x, "foot")));
+      for (const m of autresMatchs) {
+        if (principal && estPrincipal(m.pays, m.ligue)) continue;
+        liste.push({ ...m, etat: etat(["FT", "AET", "PEN"].includes(m.etat), enCours(m.etat), ["PST", "CANC", "ABD", "SUSP"].includes(m.etat)) });
+      }
+    } catch (e) { complet = false; }
+  } else {
+    try {
+      const lot = await relais(
+        async () => (await basketApi(env, d)).map(basketDeSportApi),
+        async () => (await apiSports(env, "basket", d)).map(x => deApiSports(x, "basket")));
+      liste = lot.map(m => ({ ...m, etat: etat(["FT", "AOT"].includes(m.etat),
+        /^(LIVE|Q[1-4]|OT|BT|HT)$/.test(m.etat), ["PST", "CANC", "SUSP", "POST"].includes(m.etat)) }));
+    } catch (e) { complet = false; }
+  }
+  if (!liste.length && !complet) throw new Error("fournisseurs indisponibles");
+  liste.sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0) || String(a.debut).localeCompare(String(b.debut)));
+  const data = { matches: liste.slice(0, 1000), complet };
+  // Enregistré pour de bon quand la journée est complète et qu'aucun match n'est encore en cours
+  if (d < 0 && env.BASE && complet && liste.length && !liste.some(m => m.etat === "direct" || (d === -1 && m.etat === "avenir")))
+    await env.BASE.put(cle, JSON.stringify(data), { expirationTtl: 9 * 86400 });
+  return data;
+}
+
+async function scores(url, env) {
+  const s = url.searchParams.get("s") === "basket" ? "basket" : "foot", d = decalage(url);
+  const cle = "scores:" + s + d, m = memoire[cle];
+  if (m && Date.now() < m.fin) return Response.json(m.data);
+  try {
+    const data = await scoresJour(env, s, d);
+    memoire[cle] = { data, fin: Date.now() + (d < 0 ? 3600 : d ? 10800 : 120) * 1000 };
+    return Response.json(data);
+  } catch (e) {
+    if (m) return Response.json(m.data);
+    return Response.json({ erreur: e.message }, { status: 502 });
+  }
+}
+
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(mettreAJour(env, event.scheduledTime));
+    ctx.waitUntil((async () => {
+      await mettreAJour(env, event.scheduledTime);
+      // Enregistre les scores de la veille, même sans visiteur (une fois par heure, un sport à la fois)
+      const tour = Math.floor(event.scheduledTime / 600000);
+      if (tour % 6 === 5) await scoresJour(env, Math.floor(tour / 6) % 2 ? "basket" : "foot", -1).catch(() => {});
+    })());
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url), chemin = url.pathname;
@@ -572,6 +640,7 @@ export default {
     if (chemin === "/api/autres") return autres(env, decalage(url));
     if (chemin === "/api/direct") return direct(env);
     if (chemin === "/api/compte") return compte(request, env);
+    if (chemin === "/api/scores") return scores(url, env);
     if (chemin === "/api/historique") {
       if (!env.BASE) return Response.json({ erreur: "base absente" }, { status: 502 });
       const texte = await env.BASE.get("carnet", { cacheTtl: 60 });

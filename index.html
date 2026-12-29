@@ -145,7 +145,7 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 1AKR ⧉</button>
 <button id="ouvre-param" type="button" aria-label="Paramètres">⚙️</button>
 <button id="burger" aria-label="Menu" aria-expanded="false">☰</button></div>
-<nav id="menu" hidden><a href="#direct">En direct</a><a href="#pronos">Pronostics</a><a href="#resultats">Résultats</a><a href="#semaine">7 derniers jours</a><a href="#methode">Notre méthode</a></nav>
+<nav id="menu" hidden><a href="#direct">En direct</a><a href="#pronos">Pronostics</a><a href="#resultats">Résultats</a><a href="#semaine">Scores</a><a href="#methode">Notre méthode</a></nav>
 </div></header>
 <main class="wrap">
 <div class="eyebrow"><span>Signal football</span><span id="date"></span><span id="horloge" style="color:var(--lime);font-variant-numeric:tabular-nums"></span></div>
@@ -164,7 +164,7 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 <section id="bientot"><h2>Demain</h2><div id="demain"></div></section>
 <section id="resultats"><h2>Résultats</h2><div id="eval"></div><div id="bilan"></div><div id="results"></div></section>
 <section id="favoris"><h2>Mes favoris</h2><div id="suivies" class="favs"></div><div id="mesfavoris"></div></section>
-<section id="semaine"><h2>7 derniers jours</h2><div id="week"></div></section>
+<section id="semaine"><h2>Scores</h2><div class="onglets"><button type="button" data-sc="foot" aria-pressed="true">⚽ Football</button><button type="button" data-sc="basket" aria-pressed="false">🏀 Basket</button></div><div id="sjours" class="bjours" role="group" aria-label="Choisir le jour"></div><h3 id="stitre"></h3><input id="scherche" class="chercher" type="search" aria-label="Chercher une équipe ou un championnat" placeholder="Chercher une équipe ou un championnat"><div id="sliste"></div><div id="week" hidden></div></section>
 <section id="methode"><h2>Notre méthode</h2>
 <p class="lead">On n’essaie pas de deviner un vainqueur à l’instinct : on estime la probabilité d’un scénario, puis on la compare à la cote.</p>
 <h3>1. Statistiques</h3>
@@ -486,7 +486,7 @@ document.getElementById("horloge").textContent=d.toLocaleTimeString("fr-FR",{tim
 tick();setInterval(tick,1000);
 })();
 </script>
-<nav id="bas" aria-label="Menu principal"><a href="#top" style="color:#f4f7f8"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Accueil</a><a href="#direct" style="color:#ff5c6c"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M7 7a7 7 0 000 10M17 7a7 7 0 010 10"/></svg>Direct</a><a href="#pronos" style="color:#d4ff3f"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8l4 3-1.5 4.5h-5L8 11z"/></svg>Pronos</a><a href="#resultats" style="color:#ffbe3d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 1 4 4 4M16 6h4c0 3-1 4-4 4M12 13v4M8 20h8"/></svg>Résultats</a><a href="#favoris" style="color:#ffe14d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Favoris</a><a href="#semaine" style="color:#4db5ff"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>7 jours</a><a href="#methode" style="color:#ff8ad0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Méthode</a></nav>
+<nav id="bas" aria-label="Menu principal"><a href="#top" style="color:#f4f7f8"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Accueil</a><a href="#direct" style="color:#ff5c6c"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M7 7a7 7 0 000 10M17 7a7 7 0 010 10"/></svg>Direct</a><a href="#pronos" style="color:#d4ff3f"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8l4 3-1.5 4.5h-5L8 11z"/></svg>Pronos</a><a href="#resultats" style="color:#ffbe3d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 1 4 4 4M16 6h4c0 3-1 4-4 4M12 13v4M8 20h8"/></svg>Résultats</a><a href="#favoris" style="color:#ffe14d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Favoris</a><a href="#semaine" style="color:#4db5ff"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Scores</a><a href="#methode" style="color:#ff8ad0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Méthode</a></nav>
 <script>
 (()=>{
 const b=document.getElementById("charge"),debut=Date.now();let v=8;
@@ -827,6 +827,67 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 document.addEventListener("click",e=>{if(e.target.closest(".fav,[data-fav]"))setTimeout(sauver,500)});
 // Au démarrage, on récupère le profil du compte
 if(lire("jeton",""))appel({action:"lire",pseudo:lire("pseudo",""),jeton:lire("jeton","")}).then(d=>{appliquer(d.profil);dernier=JSON.stringify(monProfil());profil()}).catch(e=>{if(e.code===401)oublier()});
+})();
+</script>
+<style>
+.bjours{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;position:relative}.bjours button{flex:none;background:var(--card);color:var(--fg);border:1px solid var(--line);padding:9px 12px;font-size:.8rem;white-space:nowrap}
+.bjours button[aria-pressed=true]{background:var(--teal);color:var(--ink);border-color:var(--teal);font-weight:800}
+#stitre::first-letter{text-transform:uppercase}#sliste summary{cursor:pointer}
+.sc{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);font-size:.9rem}
+.sc time{grid-row:span 2;font-size:.72rem;color:var(--muted)}.sc span{display:flex;align-items:center;gap:8px;min-width:0}.sc img{width:20px;height:20px;object-fit:contain;flex:none}.sc b{font-variant-numeric:tabular-nums;text-align:right}.sc .vif{color:#ff5c6c;font-weight:800}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),TZ="Africa/Douala";
+const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const img=u=>/^https:\/\//.test(u||"")?`<img src="${t(u)}" alt="" loading="lazy" onerror="this.remove()">`:"";
+let sport="foot",choisi=0;const garde={};
+const date=(n,o)=>new Date(Date.now()+n*86400000).toLocaleDateString("fr-FR",{timeZone:TZ,...o});
+const nomJour=n=>({"-1":"Hier","0":"Aujourd’hui","1":"Demain","2":"Après-demain"})[n]||date(n,{weekday:"short",day:"numeric",month:"short"});
+const barre=$("sjours");
+barre.innerHTML=Array.from({length:15},(_,i)=>i-7).map(n=>`<button type="button" data-n="${n}">${nomJour(n)}</button>`).join("");
+function ligne(m){
+ const heure=m.etat==="direct"?'<span class="vif">Direct</span>':m.etat==="fini"?"Fin":m.etat==="reporte"?"Reporté":new Date(m.debut).toLocaleTimeString("fr-FR",{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
+ const s=v=>(m.etat==="fini"||m.etat==="direct")&&v!=null?t(v):"–";
+ return `<div class="sc"><time>${heure}</time><span>${img(m.domLogo)}${t(m.dom)}</span><b>${s(m.sd)}</b><span>${img(m.extLogo)}${t(m.ext)}</span><b>${s(m.se)}</b></div>`;
+}
+function dessiner(){
+ const g=garde[sport+choisi];if(!g||!g.matches)return;
+ const q=$("scherche").value.trim().toLowerCase(),liste=$("sliste");
+ const ouverts=new Set([...liste.querySelectorAll("details[open]")].map(d=>d.dataset.k));
+ const groupes=new Map();
+ for(const m of g.matches){
+  if(q&&![m.dom,m.ext,m.ligue,m.pays].join(" ").toLowerCase().includes(q))continue;
+  const k=m.ligue+(m.pays?" · "+m.pays:"");groupes.has(k)||groupes.set(k,{main:m.main||/^nba$/i.test(m.ligue),l:[]});groupes.get(k).l.push(m);
+ }
+ liste.innerHTML=[...groupes].sort((a,b)=>b[1].main-a[1].main).map(([k,x])=>`<details data-k="${t(k)}" ${q||x.main||ouverts.has(k)?"open":""}><summary class="champ">${t(k)} <small>${x.l.length} ▾</small></summary>${x.l.map(ligne).join("")}</details>`).join("")||`<p class="lead">Aucun match ${q?"trouvé":"ce jour-là"}.</p>`;
+ if(!g.complet)liste.innerHTML+='<p class="mini">Liste partielle : un fournisseur n’a pas répondu pour ce jour.</p>';
+}
+async function charger(){
+ if(location.hash!=="#semaine")return;
+ const cle=sport+choisi,g=garde[cle];
+ if(g&&Date.now()-g.t<(choisi===0?120000:900000))return dessiner();
+ if(!g)$("sliste").innerHTML='<p class="lead">Chargement des scores…</p>';
+ try{
+  const r=await fetch(`/api/scores?s=${sport}&d=${choisi}`),d=await r.json();
+  if(!r.ok)throw 0;
+  garde[cle]={...d,t:Date.now()};
+  if(cle===sport+choisi)dessiner();
+ }catch(e){if(cle===sport+choisi&&!garde[cle])$("sliste").innerHTML='<p class="lead">Scores indisponibles pour ce jour.</p>'}
+}
+function choisir(){
+ barre.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.n)===choisi));
+ document.querySelectorAll("#semaine [data-sc]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.sc===sport));
+ $("stitre").textContent=date(choisi,{weekday:"long",day:"numeric",month:"long"});
+ $("sliste").innerHTML="";charger();
+ setTimeout(()=>{const b=barre.querySelector('[aria-pressed="true"]');barre.scrollLeft=b.offsetLeft-barre.clientWidth/2+b.clientWidth/2},50);
+}
+barre.onclick=e=>{const b=e.target.closest("button");if(b){choisi=Number(b.dataset.n);choisir()}};
+document.querySelectorAll("#semaine [data-sc]").forEach(b=>b.onclick=()=>{sport=b.dataset.sc;choisir()});
+$("scherche").oninput=dessiner;
+addEventListener("hashchange",()=>{if(location.hash==="#semaine")setTimeout(choisir,0)});
+if(location.hash==="#semaine")setTimeout(choisir,0);
+setInterval(()=>{if(choisi===0)charger()},120000);
 })();
 </script>
 </body>
