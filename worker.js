@@ -412,13 +412,88 @@ async function direct(env) {
   }
 }
 
+// ---------- Historique commun : rempli automatiquement, les visiteurs ne peuvent que le lire ----------
+const jourDe = d => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Douala" }).format(new Date(d));
+const appeler = async handler => {
+  let data = null, ok = 200;
+  const res = { setHeader() {}, status: c => { ok = c; return res; }, json: x => { data = x; } };
+  await handler({}, res);
+  return ok === 200 ? data : null;
+};
+
+// 4 tâches à tour de rôle (une toutes les 10 minutes) pour respecter les quotas
+async function mettreAJour(env, quand) {
+  globalThis.process ??= { env: {} };
+  process.env.FOOTBALL_API_KEY = env.FOOTBALL_API_KEY;
+  const texte = await env.BASE.get("carnet");
+  const base = texte ? JSON.parse(texte) : { carnet: {}, maj: {} };
+  const carnet = base.carnet;
+  // Règle d'honnêteté : un pronostic n'est écrit ou modifié qu'AVANT le coup d'envoi
+  const noter = (k, x) => { if (new Date(x.debut) > Date.now()) carnet[k] = x; };
+  const finir = (k, h, a) => {
+    const x = carnet[k];
+    if (x && h != null && a != null && new Date(x.debut) < Date.now()) x.score = [Number(h), Number(a)];
+  };
+  const tour = Math.floor(quand / 600000), tache = tour % 4, rang = Math.floor(tour / 4);
+
+  if (tache === 0 || tache === 1) {
+    const d = await appeler(matchs);
+    if (!d) return;
+    const auto = tache === 0 ? (await appeler(analyse))?.pronos || {} : {};
+    for (const m of d.matches) {
+      const k = "f|" + m.id, pari = auto[m.id]?.signal;
+      if (pari && ["TIMED", "SCHEDULED"].includes(m.status))
+        noter(k, { dom: m.homeTeam.shortName || m.homeTeam.name, ext: m.awayTeam.shortName || m.awayTeam.name, ligue: m.competition.name, debut: m.utcDate, pari });
+      const s = m.score?.regularTime || m.score?.fullTime;
+      if (m.status === "FINISHED") finir(k, s?.home, s?.away);
+    }
+  } else if (tache === 2) {
+    const cle = m => "a|" + m.dom + "|" + m.ext + "|" + jourDe(m.debut);
+    for (const m of (await (await autres(env, rang % 8)).json()).matches || []) {
+      const p = m.prono;
+      const pari = p.p1 >= 55 ? "1" : p.p2 >= 55 ? "2" : p.o25 >= 55 ? "+2.5" : p.o15 >= 70 ? "+1.5" : null;
+      if (pari) noter(cle(m), { dom: m.dom, ext: m.ext, ligue: m.ligue, debut: m.debut, pari });
+    }
+    for (const j of [-1, 0]) {
+      for (const x of await footApi(env, j).catch(() => [])) {
+        if (["FT", "AET", "PENS"].includes(x.status))
+          finir(cle({ dom: x.home_team, ext: x.away_team, debut: utc(x.kickoff_utc) }), x.home_score, x.away_score);
+      }
+    }
+  } else {
+    const cle = m => "b|" + m.dom + "|" + m.ext + "|" + jourDe(m.debut);
+    for (const d of [rang % 3, -1, 0]) {
+      for (const m of (await (await basket(env, d)).json()).matches || []) {
+        const p = m.prono;
+        if (p && Math.max(p.p1, p.p2) >= 65)
+          noter(cle(m), { dom: m.dom, ext: m.ext, ligue: m.ligue, debut: m.debut, pari: p.p1 > p.p2 ? "1" : "2", sport: "b" });
+        if (!m.direct && !/postpon|cancel|susp|PST|CANC/i.test(m.statut) && Date.now() - new Date(m.debut) > 4 * 3600000 && m.sd !== m.se)
+          finir(cle(m), m.sd, m.se);
+      }
+    }
+  }
+
+  const limite = Date.now() - 8 * 86400000;
+  for (const k in carnet) if (new Date(carnet[k].debut) < limite) delete carnet[k];
+  base.maj[["foot", "scores", "autres", "basket"][tache]] = new Date(quand).toISOString();
+  await env.BASE.put("carnet", JSON.stringify(base));
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(mettreAJour(env, event.scheduledTime));
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url), chemin = url.pathname;
     if (chemin === "/api/sports") return sports(url, env);
     if (chemin === "/api/basket") return basket(env, decalage(url));
     if (chemin === "/api/autres") return autres(env, decalage(url));
     if (chemin === "/api/direct") return direct(env);
+    if (chemin === "/api/historique") {
+      if (!env.BASE) return Response.json({ erreur: "base absente" }, { status: 502 });
+      const texte = await env.BASE.get("carnet", { cacheTtl: 60 });
+      return new Response(texte || '{"carnet":{},"maj":{}}', { headers: { "content-type": "application/json" } });
+    }
     const handler = routes[chemin];
     if (!handler) return env.ASSETS.fetch(request);
 

@@ -5,5 +5,7 @@
   "build": {
     "command": "mkdir -p public && for f in index.html pronos.json manifest.json icon-192.png icon-512.png; do if [ -f $f ]; then cp $f public/; fi; done"
   },
-  "assets": { "directory": "./public", "binding": "ASSETS" }
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "kv_namespaces": [{ "binding": "BASE", "id": "687da6cf137f4acb9a26576c60f213fa" }],
+  "triggers": { "crons": ["*/10 * * * *"] }
 }
