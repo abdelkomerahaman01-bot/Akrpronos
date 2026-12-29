@@ -273,7 +273,14 @@ const ligne=x=>{const etat=x.score?(reussi(x)?'<span class="ok">✅ Gagné</span
  return `<article class="card"><div class="top"><span>${x.sport==="b"?"🏀":"⚽"} ${t(x.ligue)}</span><span>${etat}</span></div><p class="duel"><b>${t(x.dom)}</b> ${x.score?x.score[0]+" - "+x.score[1]:"–"} <b>${t(x.ext)}</b></p><p class="mini">Pronostic : ${t(libelle(x))} · ${new Date(x.debut).toLocaleTimeString(window.LOC,{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}</p></article>`};
 window.voirEval=()=>{
  const zone=document.getElementById("eval");if(!zone)return;
- const l=Object.values(tout()).filter(x=>(x.sport==="b")===(sportEval==="b")).sort((a,b)=>a.debut.localeCompare(b.debut)),auj=dateJour(0),date=dateJour(choisi);
+ // Déduplique les entrées du carnet (même confrontation = une seule carte)
+ const vus=new Set(),brut=Object.values(tout()).filter(x=>(x.sport==="b")===(sportEval==="b"));
+ const l=[];
+ for(const x of brut.sort((a,b)=>a.debut.localeCompare(b.debut))){
+  const k=(x.dom+"|"+x.ext+"|"+jour(x.debut)+"|"+(x.pari||"")).toLowerCase();
+  if(vus.has(k))continue;vus.add(k);l.push(x);
+ }
+ const auj=dateJour(0),date=dateJour(choisi);
  const duJour=l.filter(x=>jour(x.debut)===date),passes=l.filter(x=>jour(x.debut)<=auj&&jour(x.debut)>=dateJour(-7));
  zone.innerHTML=`<button type="button" id="evaluer">🔄 Évaluer les pronostics</button><div class="onglets">${[["f","⚽ Football"],["b","🏀 Basket"]].map(([k,n])=>`<button type="button" data-es="${k}" aria-pressed="${k===sportEval}">${n}</button>`).join("")}</div><div id="ejours">${Array.from({length:15},(_,i)=>i-7).map(n=>`<button type="button" data-e="${n}" aria-pressed="${n===choisi}">${nomJour(n)}</button>`).join("")}</div>`+
   bilan(new Date(date+"T12:00:00Z").toLocaleDateString(window.LOC,{timeZone:TZ,weekday:"long",day:"numeric",month:"long"}),duJour)+
@@ -712,8 +719,14 @@ async function charger(){
   const r=await fetch("/api/autres?d="+j),d=await r.json();
   if(!r.ok)throw 0;
   d.matches.forEach(m=>window.noterAutre(m));window.voirEval();
+  // Déduplique côté client (dom|ext|jour) au cas où l'API renvoie encore des doublons
+  const vus=new Set(),uniques=[];
+  for(const m of d.matches){
+   const k=(m.dom+"|"+m.ext+"|"+String(m.debut||"").slice(0,10)).toLowerCase();
+   if(vus.has(k))continue;vus.add(k);uniques.push(m);
+  }
   const g=new Map();
-  for(const m of d.matches){const k=m.ligue+(m.pays?" · "+m.pays:"");g.has(k)||g.set(k,[]);g.get(k).push(m)}
+  for(const m of uniques){const k=m.ligue+(m.pays?" · "+m.pays:"");g.has(k)||g.set(k,[]);g.get(k).push(m)}
   const html=g.size?"<h2>Autres championnats</h2>"+[...g].map(([k,l])=>`<details><summary class="champ" style="cursor:pointer">${t(k)} <small>${l.length} ▾</small></summary>${l.sort((a,b)=>a.debut.localeCompare(b.debut)).map(carte).join("")}</details>`).join(""):'<p class="lead">Aucun autre championnat à afficher pour ce jour.</p>';
   garde[j]={t:Date.now(),html};
   if(j===window.jourSel)zone.innerHTML=html;

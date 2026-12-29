@@ -228,7 +228,8 @@ async function sports(url, env) {
     ];
     if (s === "foot") essais.push(async () => (await footApi(env, j)).map(footDeSportApi));
     if (s === "basket") essais.push(async () => (await basketApi(env, j)).map(basketDeSportApi));
-    const liste = await relais(...essais);
+    let liste = await relais(...essais);
+    liste = dedupeMatchs(liste);
     const rang = x => x.pays === "Cameroon" ? 0 : x.pays === "World" ? 1 : /NBA|Euroleague/i.test(x.ligue) ? 2 : 3;
     liste.sort((a, b) => rang(a) - rang(b) || String(a.debut).localeCompare(String(b.debut)));
     const data = { matches: liste.slice(0, 1000) };
@@ -304,7 +305,7 @@ async function basket(env, d) {
       if (new Date(m.debut) > Date.now() && rangs[m.code])
         m.prono = estimer(rangs[m.code].get(m.domId), rangs[m.code].get(m.extId));
     }
-    return Response.json({ matches });
+    return Response.json({ matches: dedupeMatchs(matches) });
   } catch (e) {
     // SportAPI bloqué : on affiche les matchs d'API-Sports, sans pronostics
     try {
@@ -314,12 +315,45 @@ async function basket(env, d) {
         return { ...m, statut: m.etat, direct: /^(Q[1-4]|OT|BT|HT)$/.test(m.etat) };
       });
       matches.sort((a, b) => /^NBA$/i.test(b.ligue) - /^NBA$/i.test(a.ligue));
-      return Response.json({ matches: matches.slice(0, 150) });
+      return Response.json({ matches: dedupeMatchs(matches).slice(0, 150) });
     } catch (e2) {
       return Response.json({ erreur: e.message + " / " + e2.message }, { status: 502 });
     }
   }
 }
+
+// ---------- Déduplication des matchs (plusieurs fournisseurs / listes) ----------
+const normNom = s => String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+const cleMatch = m => {
+  const d = m.debut || m.utcDate || "";
+  let jour = "";
+  try { jour = d ? new Date(d).toISOString().slice(0, 10) : ""; } catch (e) {}
+  return normNom(m.dom) + "|" + normNom(m.ext) + "|" + jour;
+};
+const dedupeMatchs = liste => {
+  const map = new Map();
+  for (const m of liste) {
+    const k = cleMatch(m);
+    if (!k.startsWith("|") && !k.includes("||")) {
+      const prev = map.get(k);
+      if (!prev) { map.set(k, m); continue; }
+      // Fusion : garder score, prono, logos et priorité « main »
+      map.set(k, {
+        ...prev, ...m,
+        main: prev.main || m.main,
+        prono: m.prono || prev.prono,
+        sd: m.sd != null ? m.sd : prev.sd,
+        se: m.se != null ? m.se : prev.se,
+        domLogo: m.domLogo || prev.domLogo,
+        extLogo: m.extLogo || prev.extLogo,
+        ligueLogo: m.ligueLogo || prev.ligueLogo
+      });
+    } else {
+      map.set(k + "|" + map.size, m);
+    }
+  }
+  return [...map.values()];
+};
 
 // ---------- Analyse automatique des autres championnats (classements SportAPI) ----------
 // Championnats déjà couverts par football-data.org (« pays » : code SportAPI comme GB-ENG, FR, ou nom en anglais)
@@ -398,7 +432,8 @@ async function autres(env, d) {
         dom: x.home_team, domLogo: x.home_logo, ext: x.away_team, extLogo: x.away_logo, prono });
     }
     // Aujourd'hui (et jours futurs) : inclure aussi les matchs déjà terminés pour clôturer les pronostics
-    return Response.json({ matches: [...matches, ...finisDuJour()].slice(0, 200) });
+    // Déduplique pour éviter un même match listé deux fois (prono + score fusionnés)
+    return Response.json({ matches: dedupeMatchs([...matches, ...finisDuJour()]).slice(0, 200) });
   } catch (e) {
     return Response.json({ erreur: e.message }, { status: 502 });
   }
@@ -605,6 +640,7 @@ async function scoresJour(env, s, d) {
     } catch (e) { complet = false; }
   }
   if (!liste.length && !complet) throw new Error("fournisseurs indisponibles");
+  liste = dedupeMatchs(liste);
   liste.sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0) || String(a.debut).localeCompare(String(b.debut)));
   const data = { matches: liste.slice(0, 1000), complet };
   // Enregistré pour de bon quand la journée est complète et qu'aucun match n'est encore en cours
