@@ -190,6 +190,8 @@ const points = v => v && typeof v === "object" ? v.total : v;
 const deApiSports = (x, s) => {
   const foot = s === "foot";
   return {
+    id: foot ? x.fixture?.id : x.id,
+    src: "a",
     debut: foot ? x.fixture.date : x.date,
     etat: foot ? x.fixture.status.short : x.status.short,
     ligue: x.league.name, ligueLogo: x.league.logo,
@@ -203,6 +205,7 @@ const deApiSports = (x, s) => {
 const utc = d => d && !/(Z|[+-]\d\d:?\d\d)$/.test(d) ? d.replace(" ", "T") + "Z" : d;
 const ETATS = { Scheduled: "NS", FT: "FT", AET: "AET", PENS: "PEN", Postponed: "PST", Suspended: "PST", Cancelled: "CANC" };
 const footDeSportApi = x => ({
+  id: x.id, src: "s",
   debut: utc(x.kickoff_utc), etat: ETATS[x.status] || "LIVE", ligue: x.league_name, pays: x.league_geo || "",
   dom: x.home_team, domLogo: x.home_logo, ext: x.away_team, extLogo: x.away_logo, sd: x.home_score, se: x.away_score
 });
@@ -228,8 +231,7 @@ async function sports(url, env) {
     ];
     if (s === "foot") essais.push(async () => (await footApi(env, j)).map(footDeSportApi));
     if (s === "basket") essais.push(async () => (await basketApi(env, j)).map(basketDeSportApi));
-    let liste = await relais(...essais);
-    liste = dedupeMatchs(liste);
+    const liste = await relais(...essais);
     const rang = x => x.pays === "Cameroon" ? 0 : x.pays === "World" ? 1 : /NBA|Euroleague/i.test(x.ligue) ? 2 : 3;
     liste.sort((a, b) => rang(a) - rang(b) || String(a.debut).localeCompare(String(b.debut)));
     const data = { matches: liste.slice(0, 1000) };
@@ -305,7 +307,7 @@ async function basket(env, d) {
       if (new Date(m.debut) > Date.now() && rangs[m.code])
         m.prono = estimer(rangs[m.code].get(m.domId), rangs[m.code].get(m.extId));
     }
-    return Response.json({ matches: dedupeMatchs(matches) });
+    return Response.json({ matches });
   } catch (e) {
     // SportAPI bloqué : on affiche les matchs d'API-Sports, sans pronostics
     try {
@@ -315,45 +317,12 @@ async function basket(env, d) {
         return { ...m, statut: m.etat, direct: /^(Q[1-4]|OT|BT|HT)$/.test(m.etat) };
       });
       matches.sort((a, b) => /^NBA$/i.test(b.ligue) - /^NBA$/i.test(a.ligue));
-      return Response.json({ matches: dedupeMatchs(matches).slice(0, 150) });
+      return Response.json({ matches: matches.slice(0, 150) });
     } catch (e2) {
       return Response.json({ erreur: e.message + " / " + e2.message }, { status: 502 });
     }
   }
 }
-
-// ---------- Déduplication des matchs (plusieurs fournisseurs / listes) ----------
-const normNom = s => String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
-const cleMatch = m => {
-  const d = m.debut || m.utcDate || "";
-  let jour = "";
-  try { jour = d ? new Date(d).toISOString().slice(0, 10) : ""; } catch (e) {}
-  return normNom(m.dom) + "|" + normNom(m.ext) + "|" + jour;
-};
-const dedupeMatchs = liste => {
-  const map = new Map();
-  for (const m of liste) {
-    const k = cleMatch(m);
-    if (!k.startsWith("|") && !k.includes("||")) {
-      const prev = map.get(k);
-      if (!prev) { map.set(k, m); continue; }
-      // Fusion : garder score, prono, logos et priorité « main »
-      map.set(k, {
-        ...prev, ...m,
-        main: prev.main || m.main,
-        prono: m.prono || prev.prono,
-        sd: m.sd != null ? m.sd : prev.sd,
-        se: m.se != null ? m.se : prev.se,
-        domLogo: m.domLogo || prev.domLogo,
-        extLogo: m.extLogo || prev.extLogo,
-        ligueLogo: m.ligueLogo || prev.ligueLogo
-      });
-    } else {
-      map.set(k + "|" + map.size, m);
-    }
-  }
-  return [...map.values()];
-};
 
 // ---------- Analyse automatique des autres championnats (classements SportAPI) ----------
 // Championnats déjà couverts par football-data.org (« pays » : code SportAPI comme GB-ENG, FR, ou nom en anglais)
@@ -408,11 +377,10 @@ function analyserAutre(dom, ext) {
 async function autres(env, d) {
   try {
     const liste = (await footApi(env, d)).filter(x => !estPrincipal(x.league_geo, x.league_name));
-    const finisDuJour = () => liste.filter(x => ["FT", "AET", "PENS"].includes(x.status)).slice(0, 120)
-      .map(x => ({ debut: utc(x.kickoff_utc), ligue: x.league_name, pays: x.league_geo || "", dom: x.home_team, domLogo: x.home_logo,
-        ext: x.away_team, extLogo: x.away_logo, sd: x.home_score, se: x.away_score }));
     // Jours passés : les résultats seulement, jamais de pronostic après coup
-    if (d < 0) return Response.json({ matches: finisDuJour() });
+    if (d < 0) return Response.json({ matches: liste.filter(x => ["FT", "AET", "PENS"].includes(x.status)).slice(0, 120)
+      .map(x => ({ debut: utc(x.kickoff_utc), ligue: x.league_name, pays: x.league_geo || "", dom: x.home_team, domLogo: x.home_logo,
+        ext: x.away_team, extLogo: x.away_logo, sd: x.home_score, se: x.away_score })) });
     const avenir = liste.filter(x => x.status === "Scheduled" && new Date(utc(x.kickoff_utc)) > Date.now());
     const compte = new Map();
     for (const x of avenir) compte.set(x.league_id, (compte.get(x.league_id) || 0) + 1);
@@ -431,9 +399,7 @@ async function autres(env, d) {
       if (prono) matches.push({ debut: utc(x.kickoff_utc), ligue: x.league_name, pays: x.league_geo || "",
         dom: x.home_team, domLogo: x.home_logo, ext: x.away_team, extLogo: x.away_logo, prono });
     }
-    // Aujourd'hui (et jours futurs) : inclure aussi les matchs déjà terminés pour clôturer les pronostics
-    // Déduplique pour éviter un même match listé deux fois (prono + score fusionnés)
-    return Response.json({ matches: dedupeMatchs([...matches, ...finisDuJour()]).slice(0, 200) });
+    return Response.json({ matches: matches.slice(0, 120) });
   } catch (e) {
     return Response.json({ erreur: e.message }, { status: 502 });
   }
@@ -457,6 +423,122 @@ async function direct(env) {
       .sort((a, b) => String(a.debut).localeCompare(String(b.debut))).slice(0, 10);
     return Response.json({ matches, prochains });
   } catch (e) {
+    return Response.json({ erreur: e.message }, { status: 502 });
+  }
+}
+
+// Détail d'un match en direct : buteurs (événements) + composition (lineups) pour le schéma de terrain
+async function directDetail(url, env) {
+  const id = url.searchParams.get("id");
+  const src = url.searchParams.get("src") || "s";
+  if (!id) return Response.json({ erreur: "id manquant" }, { status: 400 });
+  const cle = "dd:" + src + ":" + id;
+  const m = memoire[cle];
+  if (m && Date.now() < m.fin) return Response.json(m.data);
+  try {
+    let events = [], lineups = [], minute = null, sd = null, se = null;
+    if (src === "a" && env.API_SPORTS_KEY) {
+      const headers = { "x-apisports-key": env.API_SPORTS_KEY };
+      const [evR, luR, fxR] = await Promise.all([
+        fetch(`https://v3.football.api-sports.io/fixtures/events?fixture=${encodeURIComponent(id)}`, { headers }),
+        fetch(`https://v3.football.api-sports.io/fixtures/lineups?fixture=${encodeURIComponent(id)}`, { headers }),
+        fetch(`https://v3.football.api-sports.io/fixtures?id=${encodeURIComponent(id)}`, { headers })
+      ]);
+      const evJ = await evR.json().catch(() => ({}));
+      const luJ = await luR.json().catch(() => ({}));
+      const fxJ = await fxR.json().catch(() => ({}));
+      if (Object.keys(evJ.errors || {}).length === 0) {
+        events = (evJ.response || []).map(e => ({
+          type: /goal/i.test(e.type) ? "goal" : /card/i.test(e.type) ? (String(e.detail || "").toLowerCase().includes("red") ? "red" : "yellow") : /subst/i.test(e.type) ? "sub" : "other",
+          minute: e.time?.elapsed != null ? String(e.time.elapsed) + (e.time.extra ? "+" + e.time.extra : "") : "",
+          joueur: e.player?.name || "?",
+          assist: e.assist?.name || null,
+          equipe: e.team?.name || "",
+          cote: null
+        }));
+      }
+      if (Object.keys(luJ.errors || {}).length === 0) {
+        lineups = (luJ.response || []).map(t => ({
+          equipe: t.team?.name || "",
+          formation: t.formation || "",
+          cote: null,
+          joueurs: (t.startXI || []).map(p => ({
+            nom: p.player?.name || "?",
+            num: p.player?.number,
+            pos: p.player?.pos || "",
+            grid: p.player?.grid || null
+          }))
+        }));
+      }
+      const fx = fxJ.response?.[0];
+      if (fx) {
+        minute = fx.fixture?.status?.elapsed;
+        sd = fx.goals?.home; se = fx.goals?.away;
+        const homeId = fx.teams?.home?.id;
+        for (const e of events) {
+          const team = (evJ.response || []).find(x => x.player?.name === e.joueur && String(x.time?.elapsed) === String(e.minute).replace(/\+.*/, ""));
+          // cote home/away via team id matching
+        }
+        for (const e of (evJ.response || [])) {
+          const cote = e.team?.id === homeId ? "dom" : "ext";
+          const type = /goal/i.test(e.type) ? "goal" : /card/i.test(e.type) ? (String(e.detail || "").toLowerCase().includes("red") ? "red" : "yellow") : /subst/i.test(e.type) ? "sub" : "other";
+          const idx = events.findIndex(x => x.joueur === (e.player?.name || "?") && x.minute === (e.time?.elapsed != null ? String(e.time.elapsed) + (e.time.extra ? "+" + e.time.extra : "") : ""));
+          if (idx >= 0) events[idx].cote = cote;
+        }
+        for (const t of lineups) {
+          t.cote = t.equipe === fx.teams?.home?.name ? "dom" : "ext";
+        }
+      }
+    } else {
+      // SportAPI
+      const detail = await sportApi(env, `/fixtures/${encodeURIComponent(id)}`, 60).catch(() => null);
+      const evData = await sportApi(env, `/fixtures/${encodeURIComponent(id)}/events`, 60).catch(() => []);
+      const rawEv = Array.isArray(evData) ? evData : (evData?.events || []);
+      events = rawEv.map(e => ({
+        type: /goal/i.test(e.event_type || e.type || "") ? "goal" : /red/i.test(e.event_type || e.type || e.extra_info || "") ? "red" : /yellow|card/i.test(e.event_type || e.type || "") ? "yellow" : /sub/i.test(e.event_type || e.type || "") ? "sub" : "other",
+        minute: String(e.minute || e.time || "").replace(/'/g, ""),
+        joueur: e.player_name || e.player || "?",
+        assist: e.assist_name || e.assist || null,
+        equipe: e.team_name || e.team || "",
+        cote: /away|ext/i.test(e.team_side || e.side || "") ? "ext" : /home|dom/i.test(e.team_side || e.side || "") ? "dom" : null
+      }));
+      if (detail && !Array.isArray(detail)) {
+        minute = detail.minute; sd = detail.home_score; se = detail.away_score;
+      } else if (Array.isArray(detail) && detail[0]) {
+        minute = detail[0].minute; sd = detail[0].home_score; se = detail[0].away_score;
+      }
+      // Lineups SportAPI (si disponibles)
+      const luData = await sportApi(env, `/fixtures/${encodeURIComponent(id)}/lineups`, 300).catch(() => null);
+      const rawLu = Array.isArray(luData) ? luData : (luData ? [luData] : []);
+      if (rawLu.length) {
+        lineups = rawLu.map(t => ({
+          equipe: t.team_name || t.team || "",
+          formation: t.formation || "",
+          cote: /away/i.test(t.side || t.team_side || "") ? "ext" : "dom",
+          joueurs: (t.startXI || t.starters || t.players || []).map(p => ({
+            nom: p.name || p.player_name || "?",
+            num: p.number || p.num,
+            pos: p.position || p.pos || "",
+            grid: p.grid || null
+          }))
+        }));
+      }
+    }
+    // Balle indicative : côté du dernier but (pas un tracking GPS)
+    const buts = events.filter(e => e.type === "goal");
+    const dernierBut = buts[buts.length - 1];
+    const data = {
+      events, lineups, minute, sd, se,
+      buteurs: {
+        dom: events.filter(e => e.type === "goal" && e.cote === "dom").map(e => ({ nom: e.joueur, minute: e.minute, assist: e.assist })),
+        ext: events.filter(e => e.type === "goal" && e.cote === "ext").map(e => ({ nom: e.joueur, minute: e.minute, assist: e.assist }))
+      },
+      balle: dernierBut ? { cote: dernierBut.cote, minute: dernierBut.minute } : null
+    };
+    memoire[cle] = { data, fin: Date.now() + 45000 };
+    return Response.json(data);
+  } catch (e) {
+    if (m) return Response.json(m.data);
     return Response.json({ erreur: e.message }, { status: 502 });
   }
 }
@@ -640,7 +722,6 @@ async function scoresJour(env, s, d) {
     } catch (e) { complet = false; }
   }
   if (!liste.length && !complet) throw new Error("fournisseurs indisponibles");
-  liste = dedupeMatchs(liste);
   liste.sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0) || String(a.debut).localeCompare(String(b.debut)));
   const data = { matches: liste.slice(0, 1000), complet };
   // Enregistré pour de bon quand la journée est complète et qu'aucun match n'est encore en cours
@@ -678,6 +759,7 @@ export default {
     if (chemin === "/api/basket") return basket(env, decalage(url));
     if (chemin === "/api/autres") return autres(env, decalage(url));
     if (chemin === "/api/direct") return direct(env);
+    if (chemin === "/api/direct-detail") return directDetail(url, env);
     if (chemin === "/api/compte") return compte(request, env);
     if (chemin === "/api/scores") return scores(url, env);
     if (chemin === "/api/historique") {
