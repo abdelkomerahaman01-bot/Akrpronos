@@ -321,7 +321,19 @@ async function basket(env, d) {
 }
 
 // ---------- Analyse automatique des autres championnats (classements SportAPI) ----------
-const principaux = /^(england (premier league|championship)|spain (la ?liga|primera division)|italy serie a|germany bundesliga|france ligue 1|netherlands eredivisie|portugal (primeira liga|liga portugal)|brazil (serie a|brasileir.*)|.*(uefa )?champions league)$/i;
+// Championnats déjà couverts par football-data.org (« pays » : code SportAPI comme GB-ENG, FR, ou nom en anglais)
+const DEJA = [
+  [/^(gb-eng|england)$/i, /^(english )?(premier league|(efl )?championship)$/i],
+  [/^(es|spain)$/i, /^(spanish )?(la ?liga|primera divisi[oó]n)$/i],
+  [/^(it|italy)$/i, /^(italian )?serie a$/i],
+  [/^(de|germany)$/i, /^(german )?bundesliga$/i],
+  [/^(fr|france)$/i, /^(french )?ligue 1$/i],
+  [/^(nl|netherlands)$/i, /^(dutch )?eredivisie$/i],
+  [/^(pt|portugal)$/i, /^(portuguese )?(primeira liga|liga portugal)$/i],
+  [/^(br|brazil)$/i, /^(brazilian )?(serie a|s[eé]rie a|brasileir.*)$/i],
+  [/.*/, /^(uefa )?champions league$/i]
+];
+const estPrincipal = (pays, ligue) => DEJA.some(([p, l]) => p.test(pays || "") && l.test(String(ligue).trim()));
 
 function analyserAutre(dom, ext) {
   if (!dom || !ext || dom.played < 5 || ext.played < 5) return null;
@@ -360,7 +372,7 @@ function analyserAutre(dom, ext) {
 
 async function autres(env, d) {
   try {
-    const liste = (await footApi(env, d)).filter(x => !principaux.test(`${x.league_geo || ""} ${x.league_name}`.trim()));
+    const liste = (await footApi(env, d)).filter(x => !estPrincipal(x.league_geo, x.league_name));
     // Jours passés : les résultats seulement, jamais de pronostic après coup
     if (d < 0) return Response.json({ matches: liste.filter(x => ["FT", "AET", "PENS"].includes(x.status)).slice(0, 120)
       .map(x => ({ debut: utc(x.kickoff_utc), ligue: x.league_name, pays: x.league_geo || "", dom: x.home_team, domLogo: x.home_logo,
@@ -402,8 +414,7 @@ async function direct(env) {
       },
       async () => (await apiSports(env, "foot", 0)).map(x => ({ ...deApiSports(x, "foot"), minute: x.fixture.status.elapsed }))
     );
-    const nom = m => `${m.pays} ${m.ligue}`.trim();
-    const matches = data.filter(m => enCours(m.etat) && !principaux.test(nom(m))).slice(0, 100);
+    const matches = data.filter(m => enCours(m.etat) && !estPrincipal(m.pays, m.ligue)).slice(0, 100);
     const prochains = data.filter(m => m.etat === "NS" && new Date(m.debut) > Date.now())
       .sort((a, b) => String(a.debut).localeCompare(String(b.debut))).slice(0, 10);
     return Response.json({ matches, prochains });
@@ -428,6 +439,8 @@ async function mettreAJour(env, quand) {
   const texte = await env.BASE.get("carnet");
   const base = texte ? JSON.parse(texte) : { carnet: {}, maj: {} };
   const carnet = base.carnet;
+  const doublon = /^(premier league|(english )?championship|french ligue 1|italian serie a|(spanish )?la ?liga|german bundesliga|dutch eredivisie|portuguese primeira liga|brazilian serie a)$/i;
+  for (const k in carnet) if (k.startsWith("a|") && !carnet[k].score && doublon.test(carnet[k].ligue)) delete carnet[k];
   // Règle d'honnêteté : un pronostic n'est écrit ou modifié qu'AVANT le coup d'envoi
   const noter = (k, x) => { if (new Date(x.debut) > Date.now()) carnet[k] = x; };
   const finir = (k, h, a) => {
@@ -449,7 +462,8 @@ async function mettreAJour(env, quand) {
     }
   } else if (tache === 2) {
     const cle = m => "a|" + m.dom + "|" + m.ext + "|" + jourDe(m.debut);
-    for (const m of (await (await autres(env, rang % 8)).json()).matches || []) {
+    const jourVise = [0, 1, 2, 0, 1, 3, 0, 1, 4, 0, 1, 5, 0, 1, 6, 0, 1, 7][rang % 18];
+    for (const m of (await (await autres(env, jourVise)).json()).matches || []) {
       const p = m.prono;
       const pari = p.p1 >= 55 ? "1" : p.p2 >= 55 ? "2" : p.o25 >= 55 ? "+2.5" : p.o15 >= 70 ? "+1.5" : null;
       if (pari) noter(cle(m), { dom: m.dom, ext: m.ext, ligue: m.ligue, debut: m.debut, pari });
