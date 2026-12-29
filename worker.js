@@ -67,13 +67,96 @@ function bilan(l, id, rangs, domicile, date) {
   };
 }
 
+// --- Modules d'analyse (force, forme, H2H, fatigue) → proba + confiance + motifs ---
+function poissonVec(l, max = 10) {
+  const p = [Math.exp(-Math.max(0.05, l))];
+  for (let k = 1; k <= max; k++) p[k] = p[k - 1] * l / k;
+  return p;
+}
+
+function h2hStats(finis, idDom, idExt) {
+  const confront = finis.filter(x => {
+    const ids = [x.homeTeam.id, x.awayTeam.id];
+    return ids.includes(idDom) && ids.includes(idExt);
+  }).slice(-8);
+  if (!confront.length) return { n: 0, bpDom: 0, bpExt: 0, vDom: 0, vExt: 0, nuls: 0, lignes: [] };
+  let bpDom = 0, bpExt = 0, vDom = 0, vExt = 0, nuls = 0;
+  const lignes = confront.map(x => {
+    const s = score(x);
+    const domIsHome = x.homeTeam.id === idDom;
+    const gDom = domIsHome ? s.home : s.away;
+    const gExt = domIsHome ? s.away : s.home;
+    bpDom += gDom; bpExt += gExt;
+    if (gDom > gExt) vDom++;
+    else if (gExt > gDom) vExt++;
+    else nuls++;
+    return `${x.homeTeam.shortName || x.homeTeam.name} ${s.home} - ${s.away} ${x.awayTeam.shortName || x.awayTeam.name}`;
+  });
+  const n = confront.length;
+  return { n, bpDom: bpDom / n, bpExt: bpExt / n, vDom, vExt, nuls, lignes };
+}
+
+function facteurFatigue(repos) {
+  // 0–2 j : fatigué | 3–5 : normal | 6+ : reposé (léger boost)
+  if (repos == null || repos < 0) return 1;
+  if (repos <= 2) return 0.92;
+  if (repos >= 7) return 1.04;
+  return 1;
+}
+
+function facteurForme(formeStr) {
+  // forme = "VVDNVD" (plus récent à droite) → poids croissants
+  if (!formeStr) return 1;
+  const pts = { V: 1, N: 0.5, D: 0 };
+  const arr = [...String(formeStr)];
+  if (!arr.length) return 1;
+  let s = 0, w = 0;
+  arr.forEach((c, i) => {
+    const poids = i + 1;
+    s += (pts[c] ?? 0.5) * poids;
+    w += poids;
+  });
+  const moy = w ? s / w : 0.5; // 0..1
+  // 0.5 → 1.0, 1.0 → 1.08, 0 → 0.92
+  return 0.92 + moy * 0.16;
+}
+
 function analyser(m, finis, rangs) {
   const ld = joues(finis, m.homeTeam.id), le = joues(finis, m.awayTeam.id);
   if (ld.length < 5 || le.length < 5) return null;
-  const d = bilan(ld, m.homeTeam.id, rangs, true, m.utcDate), e = bilan(le, m.awayTeam.id, rangs, false, m.utcDate);
-  const lh = (d.attaque + e.defense) / 2, la = (e.attaque + d.defense) / 2;
-  const poisson = l => { const p = [Math.exp(-l)]; for (let k = 1; k <= 10; k++) p[k] = p[k - 1] * l / k; return p; };
-  const h = poisson(lh), a = poisson(la), t = { "1": 0, N: 0, "2": 0, "+1.5": 0, "+2.5": 0, total: 0 };
+  const d = bilan(ld, m.homeTeam.id, rangs, true, m.utcDate);
+  const e = bilan(le, m.awayTeam.id, rangs, false, m.utcDate);
+
+  // 1) Force de base (attaque vs défense adverse)
+  let lh = (d.attaque + e.defense) / 2;
+  let la = (e.attaque + d.defense) / 2;
+
+  // 2) Forme récente (pondérée)
+  const fDom = facteurForme(d.stats.forme);
+  const fExt = facteurForme(e.stats.forme);
+  lh *= fDom;
+  la *= fExt;
+
+  // 3) Fatigue / repos
+  const fatDom = facteurFatigue(d.stats.repos);
+  const fatExt = facteurFatigue(e.stats.repos);
+  lh *= fatDom;
+  la *= fatExt;
+
+  // 4) H2H : tire légèrement les λ vers l'historique direct
+  const h2h = h2hStats(finis, m.homeTeam.id, m.awayTeam.id);
+  if (h2h.n >= 2) {
+    const w = Math.min(0.25, 0.08 * h2h.n); // max 25 % du poids
+    lh = lh * (1 - w) + h2h.bpDom * w;
+    la = la * (1 - w) + h2h.bpExt * w;
+  }
+
+  // 5) Léger avantage terrain déjà dans bilan (lieu) ; borne de sécurité
+  lh = Math.max(0.2, Math.min(3.8, lh));
+  la = Math.max(0.2, Math.min(3.8, la));
+
+  const h = poissonVec(lh), a = poissonVec(la);
+  const t = { "1": 0, N: 0, "2": 0, "+1.5": 0, "+2.5": 0, total: 0 };
   h.forEach((ph, i) => a.forEach((pa, j) => {
     const p = ph * pa;
     t.total += p;
@@ -82,7 +165,7 @@ function analyser(m, finis, rangs) {
     if (i + j > 2) t["+2.5"] += p;
   }));
   for (const k of ["1", "N", "2", "+1.5", "+2.5"]) t[k] /= t.total;
-  const signal = t["1"] >= 0.55 ? "1" : t["2"] >= 0.55 ? "2" : t["+2.5"] >= 0.55 ? "+2.5" : t["+1.5"] >= 0.7 ? "+1.5" : null;
+
   const scores = [], totaux = [];
   h.forEach((ph, i) => a.forEach((pa, j) => {
     const p = (ph * pa) / t.total;
@@ -90,18 +173,75 @@ function analyser(m, finis, rangs) {
     totaux[i + j] = (totaux[i + j] || 0) + p;
   }));
   const exacts = scores.sort((x, y) => y[1] - x[1]).slice(0, 3).map(([s, p]) => [s, pc(p)]);
-  const buts = totaux.indexOf(Math.max(...totaux));
+  const buts = totaux.indexOf(Math.max(...totaux.filter(v => v != null)));
   let btts = 0, moins35 = 0;
   h.forEach((ph, i) => a.forEach((pa, j) => {
     if (i && j) btts += (ph * pa) / t.total;
     if (i + j < 4) moins35 += (ph * pa) / t.total;
   }));
-  const plus = { c1x: pc(t["1"] + t.N), cx2: pc(t.N + t["2"]), c12: pc(t["1"] + t["2"]), btts: pc(btts), m35: pc(moins35),
-    cageD: pc(poisson(la)[0]), cageE: pc(poisson(lh)[0]) };
-  const h2h = finis.filter(x => [x.homeTeam.id, x.awayTeam.id].includes(m.homeTeam.id) && [x.homeTeam.id, x.awayTeam.id].includes(m.awayTeam.id))
-    .map(x => `${x.homeTeam.shortName} ${score(x).home} - ${score(x).away} ${x.awayTeam.shortName}`);
-  return { signal, p: signal ? pc(t[signal]) : null, p1: pc(t["1"]), pn: pc(t.N), p2: pc(t["2"]), o15: pc(t["+1.5"]), o25: pc(t["+2.5"]),
-    xd: +lh.toFixed(1), xe: +la.toFixed(1), dom: d.stats, ext: e.stats, h2h, exacts, buts, pbuts: pc(totaux[buts]), plus };
+  const plus = {
+    c1x: pc(t["1"] + t.N), cx2: pc(t.N + t["2"]), c12: pc(t["1"] + t["2"]),
+    btts: pc(btts), m35: pc(moins35),
+    cageD: pc(poissonVec(la)[0]), cageE: pc(poissonVec(lh)[0])
+  };
+
+  // 6) Score de confiance 0–100
+  let confiance = 40;
+  confiance += Math.min(20, Math.min(ld.length, le.length)); // échantillon
+  const ecart = Math.abs(t["1"] - t["2"]);
+  confiance += Math.min(18, Math.round(ecart * 40)); // écart net 1 vs 2
+  if (h2h.n >= 3) confiance += 6;
+  if (h2h.n >= 5) confiance += 4;
+  if (d.stats.repos != null && e.stats.repos != null) confiance += 4;
+  if ((d.stats.repos ?? 5) <= 2 || (e.stats.repos ?? 5) <= 2) confiance -= 8; // calendrier chargé = doute
+  if (ld.length < 8 || le.length < 8) confiance -= 6;
+  confiance = Math.max(15, Math.min(92, confiance));
+
+  // 7) Signal : seuils un peu plus stricts si confiance basse
+  const seuil1 = confiance >= 60 ? 0.55 : 0.58;
+  const seuil25 = confiance >= 60 ? 0.55 : 0.58;
+  const seuil15 = confiance >= 60 ? 0.70 : 0.74;
+  let signal = null;
+  if (t["1"] >= seuil1 && t["1"] >= t["2"] && t["1"] >= t.N) signal = "1";
+  else if (t["2"] >= seuil1 && t["2"] >= t["1"] && t["2"] >= t.N) signal = "2";
+  else if (t["+2.5"] >= seuil25) signal = "+2.5";
+  else if (t["+1.5"] >= seuil15) signal = "+1.5";
+  // Si confiance très basse → pas de signal
+  if (confiance < 45) signal = null;
+
+  // 8) Motifs (raisons lisibles)
+  const motifs = [];
+  const nomD = m.homeTeam.shortName || m.homeTeam.name;
+  const nomE = m.awayTeam.shortName || m.awayTeam.name;
+  if (t["1"] >= 0.5) motifs.push(`${nomD} favori à domicile (${pc(t["1"])} %)`);
+  else if (t["2"] >= 0.5) motifs.push(`${nomE} favori à l'extérieur (${pc(t["2"])} %)`);
+  else motifs.push("Équilibre 1X2, sans favori net");
+  if (d.stats.forme) motifs.push(`Forme ${nomD} : ${d.stats.forme}`);
+  if (e.stats.forme) motifs.push(`Forme ${nomE} : ${e.stats.forme}`);
+  if (h2h.n >= 2) {
+    motifs.push(`H2H (${h2h.n}) : ${h2h.vDom}V-${h2h.nuls}N-${h2h.vExt}D pour ${nomD}`);
+  }
+  if ((d.stats.repos ?? 99) <= 2) motifs.push(`${nomD} : peu de repos (${d.stats.repos} j)`);
+  if ((e.stats.repos ?? 99) <= 2) motifs.push(`${nomE} : peu de repos (${e.stats.repos} j)`);
+  if (t["+2.5"] >= 0.55) motifs.push(`Match ouvert : +2,5 à ${pc(t["+2.5"])} %`);
+  else if (t["+2.5"] <= 0.42) motifs.push(`Profil fermé : +2,5 seulement à ${pc(t["+2.5"])} %`);
+  if (confiance < 50) motifs.push("Confiance limitée : échantillon ou contexte fragile");
+  motifs.push("Sans xG ni absences : vérifier blessures avant mise");
+
+  return {
+    signal,
+    p: signal ? pc(t[signal]) : null,
+    p1: pc(t["1"]), pn: pc(t.N), p2: pc(t["2"]),
+    o15: pc(t["+1.5"]), o25: pc(t["+2.5"]),
+    xd: +lh.toFixed(1), xe: +la.toFixed(1),
+    dom: d.stats, ext: e.stats,
+    h2h: h2h.lignes,
+    h2hResume: h2h.n ? { n: h2h.n, vDom: h2h.vDom, nuls: h2h.nuls, vExt: h2h.vExt } : null,
+    exacts, buts, pbuts: pc(totaux[buts] || 0), plus,
+    confiance,
+    motifs: motifs.slice(0, 6),
+    version: "v2"
+  };
 }
 
 async function analyse(req, res) {
@@ -190,8 +330,6 @@ const points = v => v && typeof v === "object" ? v.total : v;
 const deApiSports = (x, s) => {
   const foot = s === "foot";
   return {
-    id: foot ? x.fixture?.id : x.id,
-    src: "a",
     debut: foot ? x.fixture.date : x.date,
     etat: foot ? x.fixture.status.short : x.status.short,
     ligue: x.league.name, ligueLogo: x.league.logo,
@@ -205,7 +343,6 @@ const deApiSports = (x, s) => {
 const utc = d => d && !/(Z|[+-]\d\d:?\d\d)$/.test(d) ? d.replace(" ", "T") + "Z" : d;
 const ETATS = { Scheduled: "NS", FT: "FT", AET: "AET", PENS: "PEN", Postponed: "PST", Suspended: "PST", Cancelled: "CANC" };
 const footDeSportApi = x => ({
-  id: x.id, src: "s",
   debut: utc(x.kickoff_utc), etat: ETATS[x.status] || "LIVE", ligue: x.league_name, pays: x.league_geo || "",
   dom: x.home_team, domLogo: x.home_logo, ext: x.away_team, extLogo: x.away_logo, sd: x.home_score, se: x.away_score
 });
@@ -231,9 +368,7 @@ async function sports(url, env) {
     ];
     if (s === "foot") essais.push(async () => (await footApi(env, j)).map(footDeSportApi));
     if (s === "basket") essais.push(async () => (await basketApi(env, j)).map(basketDeSportApi));
-    let liste = await relais(...essais);
-    // dedupeMatchs est défini plus bas : disponible à l'exécution de la requête
-    if (typeof dedupeMatchs === "function") liste = dedupeMatchs(liste);
+    const liste = await relais(...essais);
     const rang = x => x.pays === "Cameroon" ? 0 : x.pays === "World" ? 1 : /NBA|Euroleague/i.test(x.ligue) ? 2 : 3;
     liste.sort((a, b) => rang(a) - rang(b) || String(a.debut).localeCompare(String(b.debut)));
     const data = { matches: liste.slice(0, 1000) };
@@ -309,17 +444,16 @@ async function basket(env, d) {
       if (new Date(m.debut) > Date.now() && rangs[m.code])
         m.prono = estimer(rangs[m.code].get(m.domId), rangs[m.code].get(m.extId));
     }
-    return Response.json({ matches: typeof dedupeMatchs === "function" ? dedupeMatchs(matches) : matches });
+    return Response.json({ matches });
   } catch (e) {
     // SportAPI bloqué : on affiche les matchs d'API-Sports, sans pronostics
     try {
       const lots = [await apiSports(env, "basket", d)];
-      let matches = lots.flat().map(x => {
+      const matches = lots.flat().map(x => {
         const m = deApiSports(x, "basket");
         return { ...m, statut: m.etat, direct: /^(Q[1-4]|OT|BT|HT)$/.test(m.etat) };
       });
       matches.sort((a, b) => /^NBA$/i.test(b.ligue) - /^NBA$/i.test(a.ligue));
-      if (typeof dedupeMatchs === "function") matches = dedupeMatchs(matches);
       return Response.json({ matches: matches.slice(0, 150) });
     } catch (e2) {
       return Response.json({ erreur: e.message + " / " + e2.message }, { status: 502 });
@@ -344,24 +478,29 @@ const estPrincipal = (pays, ligue) => DEJA.some(([p, l]) => p.test(pays || "") &
 
 function analyserAutre(dom, ext) {
   if (!dom || !ext || dom.played < 5 || ext.played < 5) return null;
-  const moyenne = (l, f) => l.reduce((s, x) => s + f(x), 0) / l.length;
+  const moyenne = (l, f) => l.length ? l.reduce((s, x) => s + f(x), 0) / l.length : 0;
   const equipe = (r, chezElle) => {
     const forme = (r.form || []).filter(x => x.home_score != null && x.away_score != null)
       .map(x => ({ dom: !!x.is_home, bp: x.is_home ? x.home_score : x.away_score, bc: x.is_home ? x.away_score : x.home_score }));
     const lieu = forme.filter(x => x.dom === chezElle);
     const bp = r.goals_for / r.played, bc = r.goals_against / r.played;
+    const formeStr = forme.slice(-6).map(x => x.bp > x.bc ? "V" : x.bp < x.bc ? "D" : "N").join("");
     return {
       attaque: lieu.length >= 3 ? 0.6 * bp + 0.4 * moyenne(lieu, x => x.bp) : bp,
       defense: lieu.length >= 3 ? 0.6 * bc + 0.4 * moyenne(lieu, x => x.bc) : bc,
-      stats: { rang: r.position, pts: r.points, bp: +bp.toFixed(1), bc: +bc.toFixed(1),
-        forme: forme.slice(-6).map(x => x.bp > x.bc ? "V" : x.bp < x.bc ? "D" : "N").join(" ") }
+      formeStr,
+      stats: { rang: r.position, pts: r.points, bp: +bp.toFixed(1), bc: +bc.toFixed(1), forme: formeStr }
     };
   };
   const d = equipe(dom, true), e = equipe(ext, false);
-  const lh = (d.attaque + e.defense) / 2 * 1.1, la = (e.attaque + d.defense) / 2 * 0.9; // avantage du terrain
+  // Base + avantage terrain + forme
+  let lh = (d.attaque + e.defense) / 2 * 1.1 * facteurForme(d.formeStr);
+  let la = (e.attaque + d.defense) / 2 * 0.9 * facteurForme(e.formeStr);
   if (!(lh >= 0 && la >= 0)) return null;
-  const poisson = l => { const p = [Math.exp(-l)]; for (let k = 1; k <= 8; k++) p[k] = p[k - 1] * l / k; return p; };
-  const h = poisson(lh), a = poisson(la), t = { "1": 0, N: 0, "2": 0, o15: 0, o25: 0, btts: 0 }, scores = [];
+  lh = Math.max(0.2, Math.min(3.5, lh));
+  la = Math.max(0.2, Math.min(3.5, la));
+  const h = poissonVec(lh, 8), a = poissonVec(la, 8);
+  const t = { "1": 0, N: 0, "2": 0, o15: 0, o25: 0, btts: 0 }, scores = [];
   let total = 0;
   h.forEach((ph, i) => a.forEach((pa, j) => {
     const p = ph * pa;
@@ -372,48 +511,42 @@ function analyserAutre(dom, ext) {
     if (i && j) t.btts += p;
     scores.push([i + " - " + j, p]);
   }));
-  const pc = v => Math.round(v / total * 100);
-  return { p1: pc(t["1"]), pn: pc(t.N), p2: pc(t["2"]), o15: pc(t.o15), o25: pc(t.o25), btts: pc(t.btts),
-    exacts: scores.sort((x, y) => y[1] - x[1]).slice(0, 3).map(([s, p]) => [s, pc(p)]), dom: d.stats, ext: e.stats };
-}
-
-// Noms d'équipes normalisés pour dédoublonner (Blackburn ≈ Blackburn Rovers)
-const normNom = s => String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
-  .replace(/\b(fc|cf|sc|afc|united|city|town|rovers|athletic|hotspur|wanderers|albion|club)\b/g, "")
-  .replace(/[^a-z0-9]/g, "");
-const cleMatch = m => {
-  const d = m.debut || m.utcDate || "";
-  let j = "";
-  try { j = d ? new Date(d).toISOString().slice(0, 10) : ""; } catch (e) {}
-  return normNom(m.dom) + "|" + normNom(m.ext) + "|" + j;
-};
-const dedupeMatchs = liste => {
-  const map = new Map();
-  for (const m of liste) {
-    const k = cleMatch(m);
-    const prev = map.get(k);
-    if (!prev) { map.set(k, m); continue; }
-    map.set(k, {
-      ...prev, ...m,
-      main: prev.main || m.main,
-      prono: m.prono || prev.prono,
-      sd: m.sd != null ? m.sd : prev.sd,
-      se: m.se != null ? m.se : prev.se,
-      domLogo: m.domLogo || prev.domLogo,
-      extLogo: m.extLogo || prev.extLogo
-    });
+  if (total <= 0) return null;
+  const pct = v => Math.round(v / total * 100);
+  const p1 = pct(t["1"]), pn = pct(t.N), p2 = pct(t["2"]), o25 = pct(t.o25);
+  // Confiance & signal pour les autres championnats
+  let confiance = 35 + Math.min(15, Math.min(dom.played, ext.played));
+  confiance += Math.min(15, Math.round(Math.abs(p1 - p2) * 0.35));
+  confiance = Math.max(20, Math.min(80, confiance));
+  let signal = null;
+  if (confiance >= 48) {
+    if (p1 >= 55 && p1 >= p2 && p1 >= pn) signal = "1";
+    else if (p2 >= 55 && p2 >= p1 && p2 >= pn) signal = "2";
+    else if (o25 >= 58) signal = "+2.5";
   }
-  return [...map.values()];
-};
+  const motifs = [];
+  if (p1 >= 50) motifs.push(`Domicile favori (${p1} %)`);
+  else if (p2 >= 50) motifs.push(`Extérieur favori (${p2} %)`);
+  else motifs.push("Match équilibré");
+  if (d.formeStr) motifs.push(`Forme dom. : ${d.formeStr}`);
+  if (e.formeStr) motifs.push(`Forme ext. : ${e.formeStr}`);
+  motifs.push("Basé sur classement / forme — pas d'absences ni xG");
+  return {
+    p1, pn, p2, o15: pct(t.o15), o25, btts: pct(t.btts),
+    exacts: scores.sort((x, y) => y[1] - x[1]).slice(0, 3).map(([s, p]) => [s, pct(p)]),
+    dom: d.stats, ext: e.stats,
+    signal, p: signal ? (signal === "1" ? p1 : signal === "2" ? p2 : o25) : null,
+    confiance, motifs, xd: +lh.toFixed(1), xe: +la.toFixed(1), version: "v2"
+  };
+}
 
 async function autres(env, d) {
   try {
     const liste = (await footApi(env, d)).filter(x => !estPrincipal(x.league_geo, x.league_name));
-    const finisDuJour = () => liste.filter(x => ["FT", "AET", "PENS"].includes(x.status)).slice(0, 120)
-      .map(x => ({ debut: utc(x.kickoff_utc), ligue: x.league_name, pays: x.league_geo || "", dom: x.home_team, domLogo: x.home_logo,
-        ext: x.away_team, extLogo: x.away_logo, sd: x.home_score, se: x.away_score }));
     // Jours passés : les résultats seulement, jamais de pronostic après coup
-    if (d < 0) return Response.json({ matches: dedupeMatchs(finisDuJour()) });
+    if (d < 0) return Response.json({ matches: liste.filter(x => ["FT", "AET", "PENS"].includes(x.status)).slice(0, 120)
+      .map(x => ({ debut: utc(x.kickoff_utc), ligue: x.league_name, pays: x.league_geo || "", dom: x.home_team, domLogo: x.home_logo,
+        ext: x.away_team, extLogo: x.away_logo, sd: x.home_score, se: x.away_score })) });
     const avenir = liste.filter(x => x.status === "Scheduled" && new Date(utc(x.kickoff_utc)) > Date.now());
     const compte = new Map();
     for (const x of avenir) compte.set(x.league_id, (compte.get(x.league_id) || 0) + 1);
@@ -432,8 +565,7 @@ async function autres(env, d) {
       if (prono) matches.push({ debut: utc(x.kickoff_utc), ligue: x.league_name, pays: x.league_geo || "",
         dom: x.home_team, domLogo: x.home_logo, ext: x.away_team, extLogo: x.away_logo, prono });
     }
-    // Aujourd'hui : aussi les matchs terminés, dédupliqués avec les avenirs
-    return Response.json({ matches: dedupeMatchs([...matches, ...finisDuJour()]).slice(0, 200) });
+    return Response.json({ matches: matches.slice(0, 120) });
   } catch (e) {
     return Response.json({ erreur: e.message }, { status: 502 });
   }
@@ -452,131 +584,11 @@ async function direct(env) {
       },
       async () => (await apiSports(env, "foot", 0)).map(x => ({ ...deApiSports(x, "foot"), minute: x.fixture.status.elapsed }))
     );
-    let matches = data.filter(m => enCours(m.etat) && !estPrincipal(m.pays, m.ligue)).slice(0, 100);
-    let prochains = data.filter(m => m.etat === "NS" && new Date(m.debut) > Date.now())
+    const matches = data.filter(m => enCours(m.etat) && !estPrincipal(m.pays, m.ligue)).slice(0, 100);
+    const prochains = data.filter(m => m.etat === "NS" && new Date(m.debut) > Date.now())
       .sort((a, b) => String(a.debut).localeCompare(String(b.debut))).slice(0, 10);
-    if (typeof dedupeMatchs === "function") {
-      matches = dedupeMatchs(matches);
-      prochains = dedupeMatchs(prochains);
-    }
     return Response.json({ matches, prochains });
   } catch (e) {
-    return Response.json({ erreur: e.message }, { status: 502 });
-  }
-}
-
-// Détail d'un match en direct : buteurs (événements) + composition (lineups) pour le schéma de terrain
-async function directDetail(url, env) {
-  const id = url.searchParams.get("id");
-  const src = url.searchParams.get("src") || "s";
-  if (!id) return Response.json({ erreur: "id manquant" }, { status: 400 });
-  const cle = "dd:" + src + ":" + id;
-  const m = memoire[cle];
-  if (m && Date.now() < m.fin) return Response.json(m.data);
-  try {
-    let events = [], lineups = [], minute = null, sd = null, se = null;
-    if (src === "a" && env.API_SPORTS_KEY) {
-      const headers = { "x-apisports-key": env.API_SPORTS_KEY };
-      const [evR, luR, fxR] = await Promise.all([
-        fetch(`https://v3.football.api-sports.io/fixtures/events?fixture=${encodeURIComponent(id)}`, { headers }),
-        fetch(`https://v3.football.api-sports.io/fixtures/lineups?fixture=${encodeURIComponent(id)}`, { headers }),
-        fetch(`https://v3.football.api-sports.io/fixtures?id=${encodeURIComponent(id)}`, { headers })
-      ]);
-      const evJ = await evR.json().catch(() => ({}));
-      const luJ = await luR.json().catch(() => ({}));
-      const fxJ = await fxR.json().catch(() => ({}));
-      if (Object.keys(evJ.errors || {}).length === 0) {
-        events = (evJ.response || []).map(e => ({
-          type: /goal/i.test(e.type) ? "goal" : /card/i.test(e.type) ? (String(e.detail || "").toLowerCase().includes("red") ? "red" : "yellow") : /subst/i.test(e.type) ? "sub" : "other",
-          minute: e.time?.elapsed != null ? String(e.time.elapsed) + (e.time.extra ? "+" + e.time.extra : "") : "",
-          joueur: e.player?.name || "?",
-          assist: e.assist?.name || null,
-          equipe: e.team?.name || "",
-          cote: null
-        }));
-      }
-      if (Object.keys(luJ.errors || {}).length === 0) {
-        lineups = (luJ.response || []).map(t => ({
-          equipe: t.team?.name || "",
-          formation: t.formation || "",
-          cote: null,
-          joueurs: (t.startXI || []).map(p => ({
-            nom: p.player?.name || "?",
-            num: p.player?.number,
-            pos: p.player?.pos || "",
-            grid: p.player?.grid || null
-          }))
-        }));
-      }
-      const fx = fxJ.response?.[0];
-      if (fx) {
-        minute = fx.fixture?.status?.elapsed;
-        sd = fx.goals?.home; se = fx.goals?.away;
-        const homeId = fx.teams?.home?.id;
-        for (const e of events) {
-          const team = (evJ.response || []).find(x => x.player?.name === e.joueur && String(x.time?.elapsed) === String(e.minute).replace(/\+.*/, ""));
-          // cote home/away via team id matching
-        }
-        for (const e of (evJ.response || [])) {
-          const cote = e.team?.id === homeId ? "dom" : "ext";
-          const type = /goal/i.test(e.type) ? "goal" : /card/i.test(e.type) ? (String(e.detail || "").toLowerCase().includes("red") ? "red" : "yellow") : /subst/i.test(e.type) ? "sub" : "other";
-          const idx = events.findIndex(x => x.joueur === (e.player?.name || "?") && x.minute === (e.time?.elapsed != null ? String(e.time.elapsed) + (e.time.extra ? "+" + e.time.extra : "") : ""));
-          if (idx >= 0) events[idx].cote = cote;
-        }
-        for (const t of lineups) {
-          t.cote = t.equipe === fx.teams?.home?.name ? "dom" : "ext";
-        }
-      }
-    } else {
-      // SportAPI
-      const detail = await sportApi(env, `/fixtures/${encodeURIComponent(id)}`, 60).catch(() => null);
-      const evData = await sportApi(env, `/fixtures/${encodeURIComponent(id)}/events`, 60).catch(() => []);
-      const rawEv = Array.isArray(evData) ? evData : (evData?.events || []);
-      events = rawEv.map(e => ({
-        type: /goal/i.test(e.event_type || e.type || "") ? "goal" : /red/i.test(e.event_type || e.type || e.extra_info || "") ? "red" : /yellow|card/i.test(e.event_type || e.type || "") ? "yellow" : /sub/i.test(e.event_type || e.type || "") ? "sub" : "other",
-        minute: String(e.minute || e.time || "").replace(/'/g, ""),
-        joueur: e.player_name || e.player || "?",
-        assist: e.assist_name || e.assist || null,
-        equipe: e.team_name || e.team || "",
-        cote: /away|ext/i.test(e.team_side || e.side || "") ? "ext" : /home|dom/i.test(e.team_side || e.side || "") ? "dom" : null
-      }));
-      if (detail && !Array.isArray(detail)) {
-        minute = detail.minute; sd = detail.home_score; se = detail.away_score;
-      } else if (Array.isArray(detail) && detail[0]) {
-        minute = detail[0].minute; sd = detail[0].home_score; se = detail[0].away_score;
-      }
-      // Lineups SportAPI (si disponibles)
-      const luData = await sportApi(env, `/fixtures/${encodeURIComponent(id)}/lineups`, 300).catch(() => null);
-      const rawLu = Array.isArray(luData) ? luData : (luData ? [luData] : []);
-      if (rawLu.length) {
-        lineups = rawLu.map(t => ({
-          equipe: t.team_name || t.team || "",
-          formation: t.formation || "",
-          cote: /away/i.test(t.side || t.team_side || "") ? "ext" : "dom",
-          joueurs: (t.startXI || t.starters || t.players || []).map(p => ({
-            nom: p.name || p.player_name || "?",
-            num: p.number || p.num,
-            pos: p.position || p.pos || "",
-            grid: p.grid || null
-          }))
-        }));
-      }
-    }
-    // Balle indicative : côté du dernier but (pas un tracking GPS)
-    const buts = events.filter(e => e.type === "goal");
-    const dernierBut = buts[buts.length - 1];
-    const data = {
-      events, lineups, minute, sd, se,
-      buteurs: {
-        dom: events.filter(e => e.type === "goal" && e.cote === "dom").map(e => ({ nom: e.joueur, minute: e.minute, assist: e.assist })),
-        ext: events.filter(e => e.type === "goal" && e.cote === "ext").map(e => ({ nom: e.joueur, minute: e.minute, assist: e.assist }))
-      },
-      balle: dernierBut ? { cote: dernierBut.cote, minute: dernierBut.minute } : null
-    };
-    memoire[cle] = { data, fin: Date.now() + 45000 };
-    return Response.json(data);
-  } catch (e) {
-    if (m) return Response.json(m.data);
     return Response.json({ erreur: e.message }, { status: 502 });
   }
 }
@@ -602,21 +614,8 @@ async function mettreAJour(env, quand) {
   // Règle d'honnêteté : un pronostic n'est écrit ou modifié qu'AVANT le coup d'envoi
   const noter = (k, x) => { if (new Date(x.debut) > Date.now()) carnet[k] = x; };
   const finir = (k, h, a) => {
-    if (h == null || a == null) return;
     const x = carnet[k];
-    if (x && !x.score && new Date(x.debut) < Date.now()) x.score = [Number(h), Number(a)];
-    // Aussi les clés proches (Blackburn vs Blackburn Rovers)
-    const parts = String(k).split("|");
-    if (parts.length >= 4) {
-      const [, dom, ext, jour] = parts;
-      for (const [ck, cx] of Object.entries(carnet)) {
-        if (cx.score || ck === k) continue;
-        const cp = ck.split("|");
-        if (cp.length < 4 || cp[3] !== jour) continue;
-        if (normNom(cp[1]) === normNom(dom) && normNom(cp[2]) === normNom(ext) && new Date(cx.debut) < Date.now())
-          cx.score = [Number(h), Number(a)];
-      }
-    }
+    if (x && h != null && a != null && new Date(x.debut) < Date.now()) x.score = [Number(h), Number(a)];
   };
   const tour = Math.floor(quand / 600000), tache = tour % 4, rang = Math.floor(tour / 4);
 
@@ -773,7 +772,6 @@ async function scoresJour(env, s, d) {
     } catch (e) { complet = false; }
   }
   if (!liste.length && !complet) throw new Error("fournisseurs indisponibles");
-  liste = dedupeMatchs(liste);
   liste.sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0) || String(a.debut).localeCompare(String(b.debut)));
   const data = { matches: liste.slice(0, 1000), complet };
   // Enregistré pour de bon quand la journée est complète et qu'aucun match n'est encore en cours
@@ -811,7 +809,6 @@ export default {
     if (chemin === "/api/basket") return basket(env, decalage(url));
     if (chemin === "/api/autres") return autres(env, decalage(url));
     if (chemin === "/api/direct") return direct(env);
-    if (chemin === "/api/direct-detail") return directDetail(url, env);
     if (chemin === "/api/compte") return compte(request, env);
     if (chemin === "/api/scores") return scores(url, env);
     if (chemin === "/api/historique") {

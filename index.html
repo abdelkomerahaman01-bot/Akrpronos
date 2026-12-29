@@ -70,6 +70,10 @@ details summary.card{margin-bottom:10px}
 .an table{width:100%;border-collapse:collapse;font-size:.8rem;table-layout:fixed;font-variant-numeric:tabular-nums}
 .an th,.an td{padding:7px 3px;border-bottom:1px solid var(--line);text-align:center;overflow-wrap:anywhere}.an td:first-child{text-align:left;color:var(--muted)}
 .an p{font-size:.9rem;margin:0}.an .mini{font-size:.75rem;color:var(--muted);margin-top:10px}
+.conf-ligne{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 12px;margin:10px 0 4px;background:var(--card);border:1px solid var(--line);border-radius:8px;font-size:.9rem}
+.conf-ligne b{font-weight:800}
+.motifs{margin:0;padding:0 0 0 1.1em;font-size:.88rem;line-height:1.45}
+.motifs li{margin:0 0 6px}
 </style>
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#13213a">
@@ -130,13 +134,7 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 @media (prefers-reduced-motion:reduce){.anim *,.anim b::after,.trait,#entrer{animation:none!important}.anim b::after{display:none}}
 #intro{overflow:hidden}
 </style>
-<style>#basket{--c:#ff9a4d}#plus{--c:#7ee787}
-.chercher{width:100%;padding:12px;margin:0 0 12px;font:400 1rem var(--body);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px}
-.chercher:focus{outline:2px solid var(--teal);outline-offset:2px;border-color:var(--teal)}
-[data-filtre-vide]{opacity:.55}
-.filtre-vide{display:none;color:var(--muted);font-size:.9rem;margin:8px 0 0}
-.filtre-vide.on{display:block}
-</style>
+<style>#basket{--c:#ff9a4d}#plus{--c:#7ee787}.chercher{width:100%;padding:12px;margin-bottom:12px;font:400 1rem var(--body);background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px}</style>
 </head>
 <body>
 <div id="top"></div><div id="charge"></div>
@@ -166,21 +164,11 @@ try{const x=localStorage.getItem("theme");if(x)document.documentElement.dataset.
 <button id="code2" style="margin-top:12px">Copier le code</button>
 </div>
 <div id="vedette"></div>
-<section id="direct"><h2 style="color:var(--lime)">● En direct</h2>
-<input class="chercher" type="search" data-filtre aria-label="Chercher une équipe ou un championnat" placeholder="Chercher une équipe ou un championnat">
-<div id="live"><p class="lead">Chargement…</p></div><div id="plive"></div></section>
-<section id="pronos"><h2>Pronostics</h2><div class="onglets"><button type="button" data-sport="foot" aria-pressed="true">⚽ Football</button><button type="button" data-sport="basket" aria-pressed="false">🏀 Basket</button></div><div id="jours" role="group" aria-label="Choisir le jour"></div><h3 id="titre-jour"></h3>
-<input class="chercher" type="search" data-filtre aria-label="Chercher une équipe ou un championnat" placeholder="Chercher une équipe ou un championnat">
-<div id="pbasket" hidden></div><p class="lead pfoot" style="font-size:.85rem">« Signal auto » : estimation calculée à partir des buts au classement, sans tenir compte des blessures. Aucun gain garanti.</p><div id="list"></div><div id="pterm"></div><p class="pfoot"><a class="part" style="background:#d4ff3f" href="#plus">⚽ Voir tous les autres championnats</a></p><div id="pautres" class="pfoot"></div></section>
-<section id="bientot"><h2>Demain</h2>
-<input class="chercher" type="search" data-filtre aria-label="Chercher une équipe ou un championnat" placeholder="Chercher une équipe ou un championnat">
-<div id="demain"></div></section>
-<section id="resultats"><h2>Résultats</h2>
-<input class="chercher" type="search" data-filtre aria-label="Chercher une équipe ou un championnat" placeholder="Chercher une équipe ou un championnat">
-<div id="eval"></div><div id="bilan"></div><div id="results"></div></section>
-<section id="favoris"><h2>Mes favoris</h2>
-<input class="chercher" type="search" data-filtre aria-label="Chercher une équipe suivie" placeholder="Chercher une équipe suivie">
-<div id="suivies" class="favs"></div><div id="mesfavoris"></div></section>
+<section id="direct"><h2 style="color:var(--lime)">● En direct</h2><div id="live"><p class="lead">Chargement…</p></div><div id="plive"></div></section>
+<section id="pronos"><h2>Pronostics</h2><div class="onglets"><button type="button" data-sport="foot" aria-pressed="true">⚽ Football</button><button type="button" data-sport="basket" aria-pressed="false">🏀 Basket</button></div><div id="jours" role="group" aria-label="Choisir le jour"></div><h3 id="titre-jour"></h3><div id="pbasket" hidden></div><p class="lead pfoot" style="font-size:.85rem">« Signal auto » (modèle v2) : force + forme + H2H + fatigue. Sans xG ni absences. Aucun gain garanti.</p><div id="list"></div><div id="pterm"></div><p class="pfoot"><a class="part" style="background:#d4ff3f" href="#plus">⚽ Voir tous les autres championnats</a></p><div id="pautres" class="pfoot"></div></section>
+<section id="bientot"><h2>Demain</h2><div id="demain"></div></section>
+<section id="resultats"><h2>Résultats</h2><div id="eval"></div><div id="bilan"></div><div id="results"></div></section>
+<section id="favoris"><h2>Mes favoris</h2><div id="suivies" class="favs"></div><div id="mesfavoris"></div></section>
 <section id="semaine"><h2>Scores</h2><div class="onglets"><button type="button" data-sc="foot" aria-pressed="true">⚽ Football</button><button type="button" data-sc="basket" aria-pressed="false">🏀 Basket</button></div><div id="sjours" class="bjours" role="group" aria-label="Choisir le jour"></div><h3 id="stitre"></h3><input id="scherche" class="chercher" type="search" aria-label="Chercher une équipe ou un championnat" placeholder="Chercher une équipe ou un championnat"><div id="sliste"></div><div id="week" hidden></div></section>
 <section id="methode"><h2>Notre méthode</h2>
 <p class="lead">On n’essaie pas de deviner un vainqueur à l’instinct : on estime la probabilité d’un scénario, puis on la compare à la cote.</p>
@@ -334,7 +322,14 @@ function analyse(m,a){
  const lecture=Math.abs(ecart)<12?"Match équilibré, sans favori net.":`${ecart>0?d:e} part favori${Math.abs(ecart)>=30?" avec une marge nette":""}.`;
  const profil=n(a.o25)>=55?"Profil ouvert.":n(a.o25)<=42?"Profil fermé, peu de buts attendus.":"Nombre de buts incertain.";
  const h2h=a.h2h?.length?a.h2h.map(esc).join("<br>"):"Pas encore de face-à-face cette saison.";
+ const conf=n(a.confiance);
+ const confLabel=conf>=70?"Élevée":conf>=50?"Moyenne":"Faible";
+ const confCouleur=conf>=70?"var(--lime)":conf>=50?"var(--teal)":"var(--muted)";
+ const motifs=Array.isArray(a.motifs)&&a.motifs.length
+  ?`<ul class="motifs">${a.motifs.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:"";
  return `<details class="an" data-k="${n(m.id)}" ${ouvertes.has(String(m.id))?"open":""}><summary>Voir l’analyse détaillée</summary>
+<div class="conf-ligne"><span>Confiance du modèle</span><b style="color:${confCouleur}">${conf||"—"} % · ${confLabel}</b></div>
+${motifs?`<h3>Pourquoi ce signal</h3>${motifs}`:""}
 <h3>Propositions du programme</h3>${a.exacts?table2([
 ["Résultat le plus probable",n(a.p1)>=n(a.pn)&&n(a.p1)>=n(a.p2)?`Victoire ${d} (${n(a.p1)} %)`:n(a.p2)>=n(a.pn)?`Victoire ${e} (${n(a.p2)} %)`:`Match nul (${n(a.pn)} %)`],
 ["Nombre de buts",`${n(a.buts)} but(s) au total (${n(a.pbuts)} %)<br>${n(a.o25)>=50?`Plus de 2,5 (${n(a.o25)} %)`:`Moins de 2,5 (${100-n(a.o25)} %)`}`],
@@ -343,15 +338,16 @@ function analyse(m,a){
 ${a.plus?`<h3>Autres analyses</h3>${barre("1X : "+d+" ou nul",a.plus.c1x)}${barre("X2 : "+e+" ou nul",a.plus.cx2)}${barre("12 : pas de nul",a.plus.c12)}${barre("Les deux marquent",a.plus.btts)}${barre("Moins de 3,5 buts",a.plus.m35)}${barre(d+" sans encaisser",a.plus.cageD)}${barre(e+" sans encaisser",a.plus.cageE)}
 <h3>Tendances des derniers matchs</h3>${table([["Plus de 2,5 buts",n(x.plus25)+"/"+n(x.n),n(y.plus25)+"/"+n(y.n)],["Les deux ont marqué",n(x.deux)+"/"+n(x.n),n(y.deux)+"/"+n(y.n)],["Sans encaisser",n(x.cage)+"/"+n(x.n),n(y.cage)+"/"+n(y.n)],["Sans marquer",n(x.muet)+"/"+n(x.n),n(y.muet)+"/"+n(y.n)]])}`:""}
 <h3>1. Forme et dynamique</h3>${table([["6 derniers",esc(x.forme),esc(y.forme)],["Dom. / Ext.","Domicile<br>"+esc(x.lieu),"Extérieur<br>"+esc(y.lieu)],["Rang moyen des adversaires",n(x.adv)+"e",n(y.adv)+"e"]])}
-<p class="mini">V = victoire, N = nul, D = défaite. Le match le plus récent est à droite.</p>
+<p class="mini">V = victoire, N = nul, D = défaite. Le match le plus récent est à droite. La forme récente pondère les buts attendus.</p>
 <h3>2. Face-à-face</h3><p>${h2h}</p>
+${a.h2hResume?`<p class="mini">Bilan H2H : ${n(a.h2hResume.vDom)}V – ${n(a.h2hResume.nuls)}N – ${n(a.h2hResume.vExt)}D (côté ${d}, sur ${n(a.h2hResume.n)} matchs). Intégré au modèle.</p>`:""}
 <h3>3. Statistiques</h3>${table([["Buts marqués / match",f(x.bp),f(y.bp)],["Buts encaissés / match",f(x.bc),f(y.bc)],["Buts en 1re période",f(x.mt),f(y.mt)],["Buts attendus (modèle)",f(a.xd),f(a.xe)]])}
-<h3>4. Contexte</h3>${table([["Classement",n(x.rang)+(n(x.rang)===1?"er":"e"),n(y.rang)+(n(y.rang)===1?"er":"e")],["Points",n(x.pts),n(y.pts)],["Jours depuis le dernier match",n(x.repos),n(y.repos)],["Fatigue",n(x.repos)<=3?"Calendrier chargé":"Reposé",n(y.repos)<=3?"Calendrier chargé":"Reposé"],["Enjeu",n(x.rang)<=4?"Haut de tableau":"À vérifier",n(y.rang)<=4?"Haut de tableau":"À vérifier"]])}
-<h3>5. Effectif et tactique</h3><p>Blessures, suspensions, compositions et style de jeu : non disponibles ici. Vérifiez-les avant le match.</p>
+<h3>4. Contexte</h3>${table([["Classement",n(x.rang)+(n(x.rang)===1?"er":"e"),n(y.rang)+(n(y.rang)===1?"er":"e")],["Points",n(x.pts),n(y.pts)],["Jours depuis le dernier match",n(x.repos),n(y.repos)],["Fatigue",n(x.repos)<=2?"Calendrier chargé":n(x.repos)>=7?"Bien reposé":"Normal",n(y.repos)<=2?"Calendrier chargé":n(y.repos)>=7?"Bien reposé":"Normal"],["Enjeu",n(x.rang)<=4?"Haut de tableau":"À vérifier",n(y.rang)<=4?"Haut de tableau":"À vérifier"]])}
+<h3>5. Effectif et tactique</h3><p>Blessures, suspensions, compositions et style de jeu : non disponibles ici. Vérifiez-les avant le match. La confiance baisse si le calendrier est chargé.</p>
 <h3>6. Probabilités et value</h3>${barre(d,a.p1)}${barre("Match nul",a.pn)}${barre(e,a.p2)}${barre("Plus de 1,5 but",a.o15)}${barre("Plus de 2,5 buts",a.o25)}
 ${a.signal?`<label class="cote">Cote proposée pour « ${esc(LABEL[a.signal])} »<input inputmode="decimal" data-cote="${n(m.id)}" data-p="${n(a.p)}" value="${esc(cotes[m.id]||"")}" placeholder="ex. 1,80"></label><output>${valeur(a.p,cotes[m.id]||"")}</output>`:""}
-<h3>Conclusion</h3><p>${lecture} ${profil} ${a.signal?"Signal retenu : "+esc(LABEL[a.signal])+".":"Aucun signal retenu : match trop indécis."}</p>
-<p class="mini">Estimation à partir des matchs de la saison dans cette compétition, sans xG ni absences. Une value calculée n’est pas un gain assuré.</p></details>`;
+<h3>Conclusion</h3><p>${lecture} ${profil} ${a.signal?`Signal retenu : <b>${esc(LABEL[a.signal])}</b> (${n(a.p)} %, confiance ${conf} %).`:"Aucun signal retenu : match trop indécis ou confiance insuffisante."}</p>
+<p class="mini">Modèle v2 : force + forme + H2H + fatigue. Sans xG ni absences. Une value n’est pas un gain assuré.</p></details>`;
 }
 const prono=m=>pronos.find(p=>p.date===jour(m.utcDate)&&[m.homeTeam.name,m.homeTeam.shortName].some(n=>(n||"").toLowerCase()===String(p.domicile).toLowerCase()));
 let favoris=new Set(),tous=[];
@@ -378,7 +374,7 @@ function carte(m){
  let res="";
  if(p&&fini&&gagne(p.signal,s.home,s.away)!==undefined){const g=gagne(p.signal,s.home,s.away);res=` <span class="${g?"ok":"ko"}">${g?"Gagné":"Perdu"}</span>`}
  const verdict=fini&&!p&&s.home!=null?window.verdict("f|"+m.id,s.home,s.away):"";
- return `<article class="card"><div class="top"><span>${esc(m.competition.name)}</span><span>${etat}</span></div><div class="affiche"><div>${logo(m.homeTeam)}<span>${esc(nom(m.homeTeam))}</span></div><b>${mid}</b><div>${logo(m.awayTeam)}<span>${esc(nom(m.awayTeam))}</span></div></div>${["TIMED","SCHEDULED"].includes(m.status)?`<p class="rebours" data-debut="${esc(m.utcDate)}"></p>`:""}<div class="favs">${etoile(m.homeTeam)}${etoile(m.awayTeam)}</div><div class="pick"><span>${!p&&a?.signal?"Signal auto":"Signal"}</span><span><b>${p?esc(LABEL[p.signal]||p.signal):a?.signal?`${esc(LABEL[a.signal])} · ${Number(a.p)} %`:"—"}</b>${res}</span></div>${a&&a.p1!==undefined?analyse(m,a):""}${verdict}</article>`;
+ return `<article class="card"><div class="top"><span>${esc(m.competition.name)}</span><span>${etat}</span></div><div class="affiche"><div>${logo(m.homeTeam)}<span>${esc(nom(m.homeTeam))}</span></div><b>${mid}</b><div>${logo(m.awayTeam)}<span>${esc(nom(m.awayTeam))}</span></div></div>${["TIMED","SCHEDULED"].includes(m.status)?`<p class="rebours" data-debut="${esc(m.utcDate)}"></p>`:""}<div class="favs">${etoile(m.homeTeam)}${etoile(m.awayTeam)}</div><div class="pick"><span>${!p&&a?.signal?"Signal auto":"Signal"}</span><span><b>${p?esc(LABEL[p.signal]||p.signal):a?.signal?`${esc(LABEL[a.signal])} · ${Number(a.p)} %${a.confiance?` · conf. ${Number(a.confiance)} %`:""}`:"—"}</b>${res}</span></div>${a&&a.p1!==undefined?analyse(m,a):""}${verdict}</article>`;
 }
 const ORDRE=["CL","PL","PD","SA","BL1","FL1","DED","PPL","ELC","BSA","CLI","EC","WC"];
 const rangC=c=>{const i=ORDRE.indexOf(c.code);return i<0?99:i};
@@ -992,7 +988,7 @@ const D={
 "Pseudo : 3 à 20 lettres ou chiffres, sans espace.":"Username: 3 to 20 letters or digits, no spaces.","Ce pseudo est déjà pris.":"This username is taken.","Pseudo ou mot de passe incorrect.":"Wrong username or password.","Trop d’essais. Réessayez dans 15 minutes.":"Too many attempts. Try again in 15 minutes.","Session expirée. Reconnectez-vous.":"Session expired. Log in again.","Trop de comptes créés. Réessayez demain.":"Too many accounts created. Try again tomorrow.",
 "Coup d’envoi imminent":"Kick-off any moment","Code copié":"Code copied","✓ Code copié":"✓ Code copied","Copié":"Copied","Appui long sur 1AKR pour copier":"Long-press 1AKR to copy","✓ 1AKR COPIÉ":"✓ 1AKR COPIED",
 "Pour installer : touchez Partager, puis « Sur l’écran d’accueil ».":"To install: tap Share, then “Add to Home Screen”.",
-"Chercher une équipe ou un championnat":"Search a team or league","Chercher une équipe ou un pays":"Search a team or country","Chercher une équipe suivie":"Search a followed team","Aucun résultat pour cette recherche.":"No results for this search.","Choisir le jour":"Choose the day","Paramètres":"Settings","Fermer":"Close","Menu principal":"Main menu"};
+"Chercher une équipe ou un championnat":"Search a team or league","Chercher une équipe ou un pays":"Search a team or country","Choisir le jour":"Choose the day","Paramètres":"Settings","Fermer":"Close","Menu principal":"Main menu"};
 const R=[
  [/Code promo 1xBet/g,"1xBet promo code"],[/Victoire domicile/g,"Home win"],[/Victoire extérieur/g,"Away win"],[/Victoire /g,"Win: "],[/Match nul/g,"Draw"],
  [/Plus de 1,5 but(s)?/g,"Over 1.5 goals"],[/Plus de 2,5 buts/g,"Over 2.5 goals"],[/Plus de 2,5/g,"Over 2.5"],[/Moins de 2,5/g,"Under 2.5"],
@@ -1046,47 +1042,5 @@ document.getElementById("p-langue").onchange=e=>{
  const l=e.target.value;e.target.value="";
  if(l)location.href="https://translate.google.com/translate?sl=fr&tl="+encodeURIComponent(l)+"&u="+encodeURIComponent("https://akrpronos.akrpronos237.workers.dev/");
 };
-</script>
-<script>
-/* Barre de recherche globale : filtre les cartes dans chaque section */
-(()=>{
-const sel="article.card, .sc, #eval article, #mesfavoris article, #suivies .fav, details";
-function filtrer(input){
- const sec=input.closest("section");if(!sec)return;
- const q=input.value.trim().toLowerCase();
- const nodes=[...sec.querySelectorAll(sel)].filter(n=>!n.closest("header")&&n.closest("section")===sec);
- let visibles=0;
- for(const n of nodes){
-  // Ne pas masquer un details parent juste pour le titre : on filtre les cartes à l'intérieur
-  if(n.tagName==="DETAILS"&&n.querySelector("article.card, .sc")){
-   const kids=[...n.querySelectorAll("article.card, .sc")];
-   let ok=false;
-   for(const k of kids){
-    const match=!q||k.textContent.toLowerCase().includes(q);
-    k.style.display=match?"":"none";
-    if(match)ok=true;
-   }
-   n.style.display=ok||!q?"":"none";
-   if(ok||!q)visibles++;
-   continue;
-  }
-  if(n.closest("details")&&n.matches("article.card, .sc"))continue; // déjà géré via details
-  const match=!q||n.textContent.toLowerCase().includes(q);
-  n.style.display=match?"":"none";
-  if(match)visibles++;
- }
- let msg=sec.querySelector(".filtre-vide");
- if(!msg){msg=document.createElement("p");msg.className="filtre-vide";msg.textContent="Aucun résultat pour cette recherche.";sec.appendChild(msg)}
- msg.classList.toggle("on",!!q&&visibles===0);
-}
-document.addEventListener("input",e=>{
- const i=e.target;
- if(i.matches&&i.matches(".chercher[data-filtre]"))filtrer(i);
-});
-// Réapplique le filtre après rechargement dynamique du contenu
-new MutationObserver(()=>{
- document.querySelectorAll(".chercher[data-filtre]").forEach(i=>{if(i.value)filtrer(i)});
-}).observe(document.querySelector("main"),{childList:true,subtree:true});
-})();
 </script>
 </body></html>
