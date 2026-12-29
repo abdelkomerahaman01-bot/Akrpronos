@@ -374,10 +374,11 @@ function analyserAutre(dom, ext) {
 async function autres(env, d) {
   try {
     const liste = (await footApi(env, d)).filter(x => !estPrincipal(x.league_geo, x.league_name));
-    // Jours passés : les résultats seulement, jamais de pronostic après coup
-    if (d < 0) return Response.json({ matches: liste.filter(x => ["FT", "AET", "PENS"].includes(x.status)).slice(0, 120)
+    const finisDuJour = () => liste.filter(x => ["FT", "AET", "PENS"].includes(x.status)).slice(0, 120)
       .map(x => ({ debut: utc(x.kickoff_utc), ligue: x.league_name, pays: x.league_geo || "", dom: x.home_team, domLogo: x.home_logo,
-        ext: x.away_team, extLogo: x.away_logo, sd: x.home_score, se: x.away_score })) });
+        ext: x.away_team, extLogo: x.away_logo, sd: x.home_score, se: x.away_score }));
+    // Jours passés : les résultats seulement, jamais de pronostic après coup
+    if (d < 0) return Response.json({ matches: finisDuJour() });
     const avenir = liste.filter(x => x.status === "Scheduled" && new Date(utc(x.kickoff_utc)) > Date.now());
     const compte = new Map();
     for (const x of avenir) compte.set(x.league_id, (compte.get(x.league_id) || 0) + 1);
@@ -396,7 +397,8 @@ async function autres(env, d) {
       if (prono) matches.push({ debut: utc(x.kickoff_utc), ligue: x.league_name, pays: x.league_geo || "",
         dom: x.home_team, domLogo: x.home_logo, ext: x.away_team, extLogo: x.away_logo, prono });
     }
-    return Response.json({ matches: matches.slice(0, 120) });
+    // Aujourd'hui (et jours futurs) : inclure aussi les matchs déjà terminés pour clôturer les pronostics
+    return Response.json({ matches: [...matches, ...finisDuJour()].slice(0, 200) });
   } catch (e) {
     return Response.json({ erreur: e.message }, { status: 502 });
   }
