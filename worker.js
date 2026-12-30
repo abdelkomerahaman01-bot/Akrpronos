@@ -296,7 +296,7 @@ let appelsLogo = { jour: "", n: 0 };
 async function logo(url, env) {
   const s = url.searchParams.get("s"), id = url.searchParams.get("id") || "";
   const absent = () => new Response("", { status: 404, headers: { "cache-control": "public, max-age=3600" } });
-  if (!["foot", "basket"].includes(s) || !/^\d{1,9}$/.test(id)) return absent();
+  if (!["foot", "basket", "lb"].includes(s) || !/^\d{1,9}$/.test(id)) return absent();
   const envoyer = (corps, type) => new Response(corps, { headers: {
     "content-type": type, "cache-control": "public, max-age=2592000",
     "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" } });
@@ -309,7 +309,7 @@ async function logo(url, env) {
     if (appelsLogo.jour !== jour) appelsLogo = { jour, n: 0 };
     if (!env.SPORTAPI_KEY || appelsLogo.n >= 150) return absent(); // ménage le quota des matchs
     appelsLogo.n++;
-    const r = await fetch(`https://sportapi.ai/api/${s === "basket" ? "basketball/" : ""}teams/${id}/logo`, {
+    const r = await fetch(`https://sportapi.ai/api/${s === "foot" ? "" : "basketball/"}${s === "lb" ? "leagues" : "teams"}/${id}/logo`, {
       headers: { "X-Api-Key": env.SPORTAPI_KEY },
       cf: { cacheTtlByStatus: { "200-299": 2592000, "300-599": 0 }, cacheEverything: true }
     });
@@ -933,6 +933,107 @@ async function scores(url, env) {
   }
 }
 
+// ---------- Classements et calendriers par championnat ----------
+const LIGUES = [["PL", "Premier League", "Angleterre"], ["PD", "La Liga", "Espagne"], ["SA", "Serie A", "Italie"], ["BL1", "Bundesliga", "Allemagne"],
+  ["FL1", "Ligue 1", "France"], ["CL", "Ligue des champions", "Europe"], ["DED", "Eredivisie", "Pays-Bas"], ["PPL", "Primeira Liga", "Portugal"],
+  ["ELC", "Championship", "Angleterre"], ["BSA", "Série A", "Brésil"]];
+
+async function footData(env, chemin) {
+  const r = await fetch("https://api.football-data.org/v4" + chemin, {
+    headers: { "X-Auth-Token": env.FOOTBALL_API_KEY },
+    cf: { cacheTtlByStatus: { "200-299": 3600, "300-599": 0 }, cacheEverything: true }
+  });
+  if (!r.ok) throw new Error("football-data " + r.status);
+  return r.json();
+}
+
+async function listeLigues(env, s) {
+  if (s === "basket")
+    return (await sportApi(env, "/basketball/leagues", 86400)).filter(l => l && l.name)
+      .map(l => ({ c: String(l.slug || l.id), nom: l.name, pays: l.geo || l.country || "", logo: lg("lb", l.id, "") }));
+  const principales = LIGUES.map(([c, nom, pays]) => ({ c, nom, pays, logo: `https://crests.football-data.org/${c}.png` }));
+  try {
+    const autresLigues = (await sportApi(env, "/standings/leagues", 86400)).filter(l => l && l.id && !estPrincipal(l.geo, l.name))
+      .map(l => ({ c: "x" + l.id, nom: l.name, pays: l.geo || "", logo: "" }))
+      .sort((a, b) => (a.pays + a.nom).localeCompare(b.pays + b.nom));
+    return [...principales, ...autresLigues];
+  } catch (e) { return principales; }
+}
+
+async function tableFoot(env, c) {
+  if (LIGUES.some(l => l[0] === c)) {
+    const [t, m] = await Promise.all([
+      footData(env, `/competitions/${c}/standings`),
+      footData(env, `/competitions/${c}/matches`).catch(() => null)
+    ]);
+    const groupes = (t.standings || []).filter(g => g.type === "TOTAL").map(g => ({
+      nom: g.group || "", table: (g.table || []).map(l => ({
+        r: l.position, nom: l.team.shortName || l.team.name, logo: l.team.crest, j: l.playedGames, v: l.won, n: l.draw, d: l.lost,
+        bp: l.goalsFor, bc: l.goalsAgainst, diff: l.goalDifference, pts: l.points,
+        forme: String(l.form || "").split(",").map(x => ({ W: "V", D: "N", L: "D" })[x]).filter(Boolean).join("")
+      }))
+    }));
+    const calendrier = (m?.matches || []).filter(x => ["TIMED", "SCHEDULED", "IN_PLAY", "PAUSED"].includes(x.status))
+      .sort((a, b) => a.utcDate.localeCompare(b.utcDate)).slice(0, 30)
+      .map(x => ({ debut: x.utcDate, journee: x.matchday, dom: x.homeTeam.shortName || x.homeTeam.name, domLogo: x.homeTeam.crest,
+        ext: x.awayTeam.shortName || x.awayTeam.name, extLogo: x.awayTeam.crest }));
+    return { groupes, calendrier };
+  }
+  if (!/^x\d{1,9}$/.test(c)) throw new Error("championnat inconnu");
+  const id = c.slice(1);
+  const lignes = await sportApi(env, `/standings/${id}`, 43200);
+  const parGroupe = new Map();
+  for (const l of lignes) {
+    const nom = String(l.group?.name || l.group || "");
+    parGroupe.has(nom) || parGroupe.set(nom, []);
+    parGroupe.get(nom).push({
+      r: l.position, nom: l.team?.short_name || l.team?.name, logo: lg("foot", l.team?.id, ""), j: l.played, v: l.won, n: l.draw, d: l.lost,
+      bp: l.goals_for, bc: l.goals_against, diff: l.goal_difference ?? l.goals_for - l.goals_against, pts: l.points,
+      forme: (l.form || []).filter(x => x.home_score != null && x.away_score != null).slice(-5).map(x => {
+        const pour = x.is_home ? x.home_score : x.away_score, contre = x.is_home ? x.away_score : x.home_score;
+        return pour > contre ? "V" : pour < contre ? "D" : "N";
+      }).join("")
+    });
+  }
+  const jours = await Promise.all([0, 1].map(j => footApi(env, j).catch(() => [])));
+  const calendrier = jours.flat().filter(x => String(x.league_id) === id && !["FT", "AET", "PENS"].includes(x.status))
+    .map(x => ({ debut: utc(x.kickoff_utc), dom: x.home_team, domLogo: lg("foot", x.home_id, ""), ext: x.away_team, extLogo: lg("foot", x.away_id, "") }))
+    .sort((a, b) => String(a.debut).localeCompare(String(b.debut)));
+  return { groupes: [...parGroupe].map(([nom, table]) => ({ nom, table })), calendrier };
+}
+
+async function tableBasket(env, c) {
+  const ligue = (await listeLigues(env, "basket")).find(l => l.c === c);
+  if (!ligue) throw new Error("championnat inconnu");
+  const blocs = await sportApi(env, `/basketball/standings/${encodeURIComponent(c)}`, 43200);
+  const groupes = blocs.map(g => ({
+    nom: g.group || "", table: (g.table || []).map(l => ({
+      r: l.position, nom: l.team?.name, logo: lg("basket", l.team?.id, ""), j: l.played, v: l.won, d: l.lost,
+      bp: l.points_for, bc: l.points_against, diff: l.point_diff, serie: l.streak
+    }))
+  }));
+  const jours = await Promise.all([0, 1].map(j => basketApi(env, j).catch(() => [])));
+  const calendrier = jours.flat().filter(g => nomLigue(g) === ligue.nom && new Date(utc(g.start)) > Date.now())
+    .map(g => ({ debut: utc(g.start), dom: g.home?.name, domLogo: lg("basket", g.home?.id, g.home?.logo_url),
+      ext: g.away?.name, extLogo: lg("basket", g.away?.id, g.away?.logo_url) }));
+  return { groupes, calendrier };
+}
+
+async function classements(url, env) {
+  const s = url.searchParams.get("s") === "basket" ? "basket" : "foot", c = url.searchParams.get("c") || "";
+  if (c && !/^[\w-]{1,60}$/.test(c)) return Response.json({ erreur: "championnat inconnu" }, { status: 400 });
+  const cle = "cl:" + s + ":" + c, m = memoire[cle];
+  if (m && Date.now() < m.fin) return Response.json(m.data);
+  try {
+    const data = c ? await (s === "basket" ? tableBasket : tableFoot)(env, c) : { ligues: await listeLigues(env, s) };
+    memoire[cle] = { data, fin: Date.now() + 3600000 };
+    return Response.json(data);
+  } catch (e) {
+    if (m) return Response.json(m.data);
+    return Response.json({ erreur: "classement indisponible" }, { status: 502 });
+  }
+}
+
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
@@ -945,6 +1046,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), chemin = url.pathname;
     if (chemin === "/api/logo") return logo(url, env);
+    if (chemin === "/api/classement") return classements(url, env);
     if (chemin === "/api/sports") return sports(url, env);
     if (chemin === "/api/basket") return basket(env, decalage(url));
     if (chemin === "/api/autres") return autres(env, decalage(url));

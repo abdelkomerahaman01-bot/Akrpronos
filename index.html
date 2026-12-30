@@ -86,7 +86,7 @@ details summary.card{margin-bottom:10px}
 <style>
 #burger,#menu{display:none!important}
 body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
-#bas{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:#0e1a2e;border-top:1px solid var(--line);padding:8px 2px calc(8px + env(safe-area-inset-bottom,0px))}
+#bas{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));background:#0e1a2e;border-top:1px solid var(--line);padding:8px 2px calc(8px + env(safe-area-inset-bottom,0px))}
 #bas a{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;font-size:.64rem;font-weight:700;white-space:nowrap}
 #bas svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #install{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
@@ -110,7 +110,7 @@ header .orbite{position:relative;padding:8px 6px;margin-right:auto}
 .fav{font-size:.75rem;padding:5px 9px}.fav[aria-pressed="true"]{color:#ffe14d;border-color:#ffe14d}
 .bil{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px;text-align:center}
 .bil div{border:1px solid var(--line);border-radius:10px;padding:10px;font-size:.8rem}.bil b{display:block;font:800 2rem var(--disp);color:var(--c)}
-#bas a{font-size:.6rem}
+#bas a{font-size:.53rem}
 </style>
 <style>
 .affiche{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-top:12px;text-align:center}
@@ -212,7 +212,7 @@ try{let x=localStorage.getItem("theme");if(!localStorage.getItem("prestige1")){l
 1AKR ⧉</button>
 <button id="ouvre-param" type="button" aria-label="Paramètres">⚙️</button>
 <button id="burger" aria-label="Menu" aria-expanded="false">☰</button></div>
-<nav id="menu" hidden><a href="#direct">En direct</a><a href="#pronos">Pronostics</a><a href="#resultats">Résultats</a><a href="#semaine">Scores</a><a href="#methode">Notre méthode</a></nav>
+<nav id="menu" hidden><a href="#direct">En direct</a><a href="#pronos">Pronostics</a><a href="#resultats">Résultats</a><a href="#semaine">Scores</a><a href="#classement">Classement</a><a href="#methode">Notre méthode</a></nav>
 </div></header>
 <main class="wrap">
 <div class="hero-top">
@@ -245,6 +245,7 @@ try{let x=localStorage.getItem("theme");if(!localStorage.getItem("prestige1")){l
 <input class="chercher" type="search" data-filtre aria-label="Chercher une équipe suivie" placeholder="Chercher une équipe suivie">
 <div id="suivies" class="favs"></div><div id="mesfavoris"></div></section>
 <section id="semaine"><h2>Scores</h2><div class="onglets"><button type="button" data-sc="foot" aria-pressed="true">⚽ Football</button><button type="button" data-sc="basket" aria-pressed="false">🏀 Basket</button></div><div id="sjours" class="bjours" role="group" aria-label="Choisir le jour"></div><h3 id="stitre"></h3><input id="scherche" class="chercher" type="search" aria-label="Chercher une équipe ou un championnat" placeholder="Chercher une équipe ou un championnat"><div id="sliste"></div><div id="week" hidden></div></section>
+<section id="classement"><h2>Classement</h2><div class="onglets"><button type="button" data-cl="foot" aria-pressed="true">⚽ Football</button><button type="button" data-cl="basket" aria-pressed="false">🏀 Basket</button></div><input id="clq" class="chercher" type="search" aria-label="Chercher un championnat" placeholder="Chercher un championnat ou un pays"><div id="clliste" role="group" aria-label="Choisir le championnat"></div><h3 id="cltitre" class="champ"></h3><div class="onglets"><button type="button" data-cv="table" aria-pressed="true">🏆 Classement</button><button type="button" data-cv="cal" aria-pressed="false">📅 Calendrier</button></div><div id="clzone"></div></section>
 <section id="methode"><h2>Notre méthode</h2>
 <p class="lead">On n’essaie pas de deviner un vainqueur à l’instinct : on estime la probabilité d’un scénario, puis on la compare à la cote.</p>
 <h3>1. Statistiques</h3>
@@ -750,7 +751,7 @@ const tick=()=>{
 tick();setInterval(tick,1000);
 })();
 </script>
-<nav id="bas" aria-label="Menu principal"><a href="#top" style="color:#f4f7f8"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Accueil</a><a href="#direct" style="color:#ff5c6c"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M7 7a7 7 0 000 10M17 7a7 7 0 010 10"/></svg>Direct</a><a href="#pronos" style="color:#d4ff3f"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8l4 3-1.5 4.5h-5L8 11z"/></svg>Pronos</a><a href="#resultats" style="color:#ffbe3d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 1 4 4 4M16 6h4c0 3-1 4-4 4M12 13v4M8 20h8"/></svg>Résultats</a><a href="#favoris" style="color:#ffe14d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Favoris</a><a href="#semaine" style="color:#4db5ff"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Scores</a><a href="#methode" style="color:#ff8ad0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Méthode</a></nav>
+<nav id="bas" aria-label="Menu principal"><a href="#top" style="color:#f4f7f8"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Accueil</a><a href="#direct" style="color:#ff5c6c"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M7 7a7 7 0 000 10M17 7a7 7 0 010 10"/></svg>Direct</a><a href="#pronos" style="color:#d4ff3f"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8l4 3-1.5 4.5h-5L8 11z"/></svg>Pronos</a><a href="#resultats" style="color:#ffbe3d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 1 4 4 4M16 6h4c0 3-1 4-4 4M12 13v4M8 20h8"/></svg>Résultats</a><a href="#favoris" style="color:#ffe14d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>Favoris</a><a href="#semaine" style="color:#4db5ff"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Scores</a><a href="#classement" style="color:#2ee6a6"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h2M4 12h2M4 18h2M10 6h10M10 12h10M10 18h10"/></svg>Classement</a><a href="#methode" style="color:#ff8ad0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Méthode</a></nav>
 <script>
 (()=>{
 const b=document.getElementById("charge"),debut=Date.now();let v=8;
@@ -764,7 +765,7 @@ const t=setInterval(()=>{
 <style>#bas a[aria-current]{background:color-mix(in srgb,currentColor 18%,transparent);border-radius:10px}#bas a{padding:4px 0}</style>
 <script>
 (()=>{
-const pages=["basket","plus","favoris","direct","pronos","bientot","resultats","semaine","methode"];
+const pages=["basket","plus","favoris","direct","pronos","bientot","resultats","semaine","classement","methode"];
 const main=document.querySelector("main");
 function ouvrir(){
  let h=location.hash.slice(1);
@@ -1089,7 +1090,7 @@ addEventListener("hashchange",charger);charger();setInterval(charger,30000);
 :root[data-theme=or] #bas{background:#121113}:root[data-theme=stade] #bas{background:#081a12}:root[data-theme=neon] #bas{background:#130b25}
 :root[data-theme=clair] #bas{background:#fff}
 :root[data-theme=clair] #bas a{color:#1d2939!important}
-:root[data-theme=clair] :is(#vedette,#direct,#pronos,#bientot,#resultats,#semaine,#methode,#favoris,#basket,#plus){--c:#0b7a63}
+:root[data-theme=clair] :is(#vedette,#direct,#pronos,#bientot,#resultats,#semaine,#classement,#methode,#favoris,#basket,#plus){--c:#0b7a63}
 :root[data-theme=clair] :is(#direct h2,.part){color:#101828!important}
 </style>
 <script>
@@ -1296,7 +1297,7 @@ function decorer(e){
 /* Version anglaise */
 const anglais=window.LOC==="en-GB";
 const D={
-"Entrer":"Enter","🏀 Basket en direct":"🏀 Live basketball","Aucun match de basket en direct pour le moment.":"No live basketball game right now.","Basket indisponible pour le moment.":"Basketball unavailable right now.","En direct":"Live","● En direct":"● Live","Pronostics":"Predictions","Résultats":"Results","Scores":"Scores","Notre méthode":"Our method","Notre méthode ↗":"Our method ↗",
+"Entrer":"Enter","Classement":"Standings","🏆 Classement":"🏆 Standings","📅 Calendrier":"📅 Fixtures","Équipe":"Team","Forme":"Form","🏀 Basket en direct":"🏀 Live basketball","Aucun match de basket en direct pour le moment.":"No live basketball game right now.","Basket indisponible pour le moment.":"Basketball unavailable right now.","En direct":"Live","● En direct":"● Live","Pronostics":"Predictions","Résultats":"Results","Scores":"Scores","Notre méthode":"Our method","Notre méthode ↗":"Our method ↗",
 "Signal football":"Football signal","Lire le match.":"Read the match.","Jouer le signal.":"Play the signal.",
 "Les pronostics football qui vont à l’essentiel. Une lecture claire, des signaux précis, avant le coup d’envoi.":"Football predictions that go straight to the point. A clear reading and precise signals before kick-off.",
 "Voir les pronostics ↗":"See predictions ↗","Code promo 1xBet":"1xBet promo code","Saisissez ce code à l’inscription sur 1xBet. AKRPRONOS peut recevoir une commission.":"Enter this code when you sign up on 1xBet. AKRPRONOS may receive a commission.",
@@ -1712,5 +1713,82 @@ main .card{transition:transform .2s,border-color .2s}
 <div id="progres" aria-hidden="true"></div>
 <script>
 addEventListener("scroll",()=>{const m=document.documentElement.scrollHeight-innerHeight;document.getElementById("progres").style.transform=`scaleX(${m>0?Math.min(1,scrollY/m):0})`},{passive:true});
+</script>
+<style>
+#classement{--c:#2ee6a6}
+#clliste{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px}
+#clliste button{flex:none;display:flex;align-items:center;gap:8px;text-align:left;max-width:230px}
+#clliste button[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,transparent)}
+#clliste small{display:block;color:var(--muted);font-weight:400}
+#clliste img,#clliste .lbadge,#cltitre img,#cltitre .lbadge{width:24px;height:24px;object-fit:contain;border-radius:50%;flex:none}
+#clliste img,#cltitre img{background:#fff}
+.tclass{overflow-x:auto;margin-bottom:16px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tclass table{border-collapse:collapse;width:100%;font-size:.8rem;white-space:nowrap;margin:0}
+.tclass th,.tclass td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.tclass th{color:var(--muted);font-size:.68rem}
+.tclass td.eq,.tclass th.eq{text-align:left;position:sticky;left:0;background:var(--card);max-width:170px;overflow:hidden;text-overflow:ellipsis}
+.tclass .eq img,.tclass .eq .lbadge{width:20px;height:20px;font-size:.5rem;object-fit:contain;vertical-align:middle;margin:0 6px;display:inline-grid}
+.fm{display:inline-block;width:16px;height:16px;line-height:16px;border-radius:4px;margin-left:2px;font-size:.6rem;font-weight:800;color:#08131f;background:#9aa3bb}
+.fm.V{background:#3ddc84}.fm.D{background:#ff8a78}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),TZ="Africa/Douala";
+const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+let sport="foot",vue="table";const listes={},choix={foot:"PL",basket:""},donnees={};
+function ligues(){
+ const q=$("clq").value.trim().toLowerCase(),l=listes[sport]||[];
+ const vus=l.filter(x=>!q||(x.nom+" "+x.pays).toLowerCase().includes(q)).slice(0,60);
+ $("clliste").innerHTML=vus.map(x=>`<button type="button" data-c="${t(x.c)}" aria-pressed="${x.c===choix[sport]}">${window.akrLogo(x.logo,x.nom,24)}<span>${t(x.nom)}<small>${t(x.pays)}</small></span></button>`).join("")||'<p class="lead">Aucun championnat trouvé.</p>';
+}
+const nb=v=>v==null?"–":t(v);
+function table(g){
+ const b=sport==="basket";
+ return `${g.nom?`<h3>${t(g.nom)}</h3>`:""}<div class="tclass"><table><tr><th>#</th><th class="eq">Équipe</th>${b?"<th>J</th><th>G</th><th>P</th><th>Pts +</th><th>Pts −</th><th>Diff</th><th>Série</th>":"<th>Pts</th><th>J</th><th>G</th><th>N</th><th>P</th><th>BP</th><th>BC</th><th>Diff</th><th>Forme</th>"}</tr>${g.table.map(l=>`<tr><td>${nb(l.r)}</td><td class="eq">${window.akrLogo(l.logo,l.nom,20)}${t(l.nom)}</td>${b?`<td>${nb(l.j)}</td><td><b>${nb(l.v)}</b></td><td>${nb(l.d)}</td><td>${nb(l.bp)}</td><td>${nb(l.bc)}</td><td>${nb(l.diff)}</td><td>${nb(l.serie)}</td>`:`<td><b>${nb(l.pts)}</b></td><td>${nb(l.j)}</td><td>${nb(l.v)}</td><td>${nb(l.n)}</td><td>${nb(l.d)}</td><td>${nb(l.bp)}</td><td>${nb(l.bc)}</td><td>${l.diff>0?"+":""}${nb(l.diff)}</td><td>${[...(l.forme||"")].map(f=>`<span class="fm ${f}">${f}</span>`).join("")||"–"}</td>`}</tr>`).join("")}</table></div>`;
+}
+function calendrier(l){
+ const jours=new Map();
+ for(const m of l){const j=new Date(m.debut).toLocaleDateString(window.LOC,{timeZone:TZ,weekday:"long",day:"numeric",month:"long"});jours.has(j)||jours.set(j,[]);jours.get(j).push(m)}
+ return [...jours].map(([j,x])=>`<h3>${t(j)}${x[0].journee?` · J${t(x[0].journee)}`:""}</h3>`+x.map(m=>`<article class="card"><div class="top"><span>${new Date(m.debut).toLocaleTimeString(window.LOC,{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}</span></div><div class="affiche"><div>${window.akrLogo(m.domLogo,m.dom,40)}<span>${t(m.dom)}</span></div><b>–</b><div>${window.akrLogo(m.extLogo,m.ext,40)}<span>${t(m.ext)}</span></div></div></article>`).join("")).join("")||'<p class="lead">Aucun match programmé trouvé pour ce championnat.</p>';
+}
+function dessiner(){
+ const d=donnees[sport+choix[sport]],z=$("clzone");if(!d)return;
+ if(vue==="cal")z.innerHTML=calendrier(d.calendrier);
+ else z.innerHTML=(d.groupes.filter(g=>g.table.length).map(table).join("")||'<p class="lead">Pas de classement pour ce championnat pour le moment.</p>')+(sport==="foot"?'<p class="mini">J : joués · G : gagnés · N : nuls · P : perdus · BP : buts pour · BC : buts contre. Glissez le tableau vers la gauche pour tout voir.</p>':'<p class="mini">J : joués · G : gagnés · P : perdus. Glissez le tableau vers la gauche pour tout voir.</p>');
+}
+async function ouvrirLigue(){
+ const s=sport,c=choix[s],x=(listes[s]||[]).find(l=>l.c===c);
+ $("cltitre").innerHTML=x?window.akrLogo(x.logo,x.nom,24)+" "+t(x.nom):"";
+ if(!c)return;
+ if(donnees[s+c])return dessiner();
+ $("clzone").innerHTML='<p class="lead">Chargement du classement…</p>';
+ try{
+  const r=await fetch(`/api/classement?s=${s}&c=${encodeURIComponent(c)}`),d=await r.json();
+  if(!r.ok)throw 0;donnees[s+c]=d;
+  if(s===sport&&c===choix[s])dessiner();
+ }catch(e){if(s===sport&&c===choix[s])$("clzone").innerHTML='<p class="lead">Classement indisponible pour le moment. Réessayez dans une minute.</p>'}
+}
+async function charger(){
+ if(location.hash!=="#classement")return;
+ const s=sport;
+ document.querySelectorAll("#classement [data-cl]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.cl===s));
+ if(!listes[s]){
+  $("clliste").innerHTML='<p class="lead">Chargement…</p>';
+  try{const r=await fetch("/api/classement?s="+s),d=await r.json();if(!r.ok)throw 0;listes[s]=d.ligues}
+  catch(e){$("clliste").innerHTML='<p class="lead">Championnats indisponibles pour le moment.</p>';return}
+  if(s!==sport)return;
+  if(!choix[s])choix[s]=(listes[s].find(l=>/^nba$/i.test(l.nom))||listes[s][0]||{}).c||"";
+ }
+ ligues();ouvrirLigue();
+}
+$("classement").addEventListener("click",e=>{
+ const s=e.target.closest("[data-cl]"),c=e.target.closest("[data-c]"),v=e.target.closest("[data-cv]");
+ if(s){sport=s.dataset.cl;$("clq").value="";$("clzone").innerHTML="";$("cltitre").innerHTML="";charger()}
+ if(c){choix[sport]=c.dataset.c;ligues();ouvrirLigue()}
+ if(v){vue=v.dataset.cv;document.querySelectorAll("#classement [data-cv]").forEach(b=>b.setAttribute("aria-pressed",b===v));dessiner()}
+});
+$("clq").addEventListener("input",ligues);
+addEventListener("hashchange",charger);charger();
+})();
 </script>
 </body></html>
