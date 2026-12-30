@@ -1017,7 +1017,9 @@ async function charger(){
    for(const m of d.matches){const k=m.ligue+(m.pays?" · "+m.pays:"");g.has(k)||g.set(k,[]);g.get(k).push(m)}
    html=[...g].map(([k,l])=>`<h3 class="champ">${t(k)} <small>${l.length}</small></h3>${l.map(m=>carte(m,true)).join("")}`).join("")+'<p class="mini">Scores et minutes actualisés régulièrement. Ouvrez « Voir plus » pour buteurs et schéma de terrain.</p>';
   }else if(!principal&&d.prochains&&d.prochains.length){
-   html="<h2>En attendant : prochains coups d’envoi</h2>"+d.prochains.map(m=>carte(m,false)).join("");
+   const p=new Map();
+   for(const m of d.prochains){const k=m.ligue+(m.pays?" · "+m.pays:"");p.has(k)||p.set(k,[]);p.get(k).push(m)}
+   html="<h2>En attendant : prochains coups d’envoi</h2>"+[...p].map(([k,l])=>`<h3 class="champ">${t(k)} <small>${l.length}</small></h3>${l.map(m=>carte(m,false)).join("")}`).join("");
   }
   zone.innerHTML=html;
   basketDirect(d.basket);

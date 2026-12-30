@@ -290,13 +290,15 @@ const footApi = (env, j) => sportApi(env, `/fixtures/date/${jourDouala(j)}`, j <
 const decalage = url => Math.max(-7, Math.min(7, Math.trunc(Number(url.searchParams.get("d")) || 0)));
 
 // Logos SportAPI : servis par notre site, la clé reste secrète
-const lg = (s, id, autre) => id ? `/api/logo?s=${s}&id=${id}` : autre;
+const lg = (s, id, autre) => id ? `/api/logo?s=${s}&id=${id}&v=2` : autre;
 let appelsLogo = { jour: "", n: 0 };
 
 async function logo(url, env) {
   const s = url.searchParams.get("s"), id = url.searchParams.get("id") || "";
   const absent = () => new Response("", { status: 404, headers: { "cache-control": "public, max-age=3600" } });
   if (!["foot", "basket", "lb"].includes(s) || !/^\d{1,9}$/.test(id)) return absent();
+  // Petite image SVG = bouclier de remplacement : on préfère les initiales
+  const bidon = (corps, type) => type.includes("svg") && corps.byteLength < 1500;
   const envoyer = (corps, type) => new Response(corps, { headers: {
     "content-type": type, "cache-control": "public, max-age=2592000",
     "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" } });
@@ -304,7 +306,7 @@ async function logo(url, env) {
   try {
     // Chaque logo n'est demandé qu'une fois au fournisseur, puis gardé dans la base
     const g = env.BASE && await env.BASE.getWithMetadata(cle, "arrayBuffer");
-    if (g?.value) return envoyer(g.value, g.metadata?.type || "image/png");
+    if (g?.value) return bidon(g.value, g.metadata?.type || "") ? absent() : envoyer(g.value, g.metadata?.type || "image/png");
     const jour = jourDouala(0);
     if (appelsLogo.jour !== jour) appelsLogo = { jour, n: 0 };
     if (!env.SPORTAPI_KEY || appelsLogo.n >= 150) return absent(); // ménage le quota des matchs
@@ -318,7 +320,7 @@ async function logo(url, env) {
     const corps = await r.arrayBuffer();
     if (env.BASE && corps.byteLength < 200000)
       await env.BASE.put(cle, corps, { expirationTtl: 60 * 86400, metadata: { type } }).catch(() => {});
-    return envoyer(corps, type);
+    return bidon(corps, type) ? absent() : envoyer(corps, type);
   } catch (e) {
     return absent();
   }
@@ -632,7 +634,7 @@ async function direct(env) {
     );
     let matches = data.filter(m => enCours(m.etat) && !estPrincipal(m.pays, m.ligue)).slice(0, 100);
     let prochains = data.filter(m => m.etat === "NS" && new Date(m.debut) > Date.now())
-      .sort((a, b) => String(a.debut).localeCompare(String(b.debut))).slice(0, 10);
+      .sort((a, b) => String(a.debut).localeCompare(String(b.debut))).slice(0, 30);
     matches = dedupeMatchs(matches);
     prochains = dedupeMatchs(prochains);
     return Response.json({ matches, prochains, basket });
