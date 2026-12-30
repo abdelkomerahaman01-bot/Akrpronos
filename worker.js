@@ -114,13 +114,34 @@ function facteurForme(formeStr) {
   return 0.92 + moy * 0.16;
 }
 
-function analyser(m, finis, rangs) {
+// forces d'attaque et de défense ajustées à la valeur des adversaires
+function forces(finis, prec, date) {
+ const P = { demi: 300, k: 5, wp: 0.7, promu: 0.85 }; // réglés sur les saisons 2019-2023
+ const L=[];for(const [l,w0] of [[prec,P.wp],[finis,1]])for(const m of l){const s=m.score.regularTime||m.score.fullTime,age=(new Date(date)-new Date(m.utcDate))/864e5;
+  L.push([m.homeTeam.id,m.awayTeam.id,s.home,s.away,w0*Math.pow(.5,age/P.demi)])}
+ let W=0,H=0,A=0;for(const x of L){W+=x[4];H+=x[4]*x[2];A+=x[4]*x[3]}
+ const mh=(H+1.5*10)/(W+10),ma=(A+1.15*10)/(W+10);
+ const T={},anciens=new Set(prec.flatMap(m=>[m.homeTeam.id,m.awayTeam.id]));
+ const eq=id=>T[id]??={a:1,d:1,pa:anciens.size&&!anciens.has(id)?P.promu:1,pd:anciens.size&&!anciens.has(id)?2-P.promu:1};
+ for(const x of L){eq(x[0]);eq(x[1])}
+ for(let it=0;it<12;it++){
+  const na={},ea={},nd={},ed={};
+  for(const [h,a,gh,ga,w] of L){
+   na[h]=(na[h]||0)+w*gh;ea[h]=(ea[h]||0)+w*mh*T[a].d; na[a]=(na[a]||0)+w*ga;ea[a]=(ea[a]||0)+w*ma*T[h].d;
+   nd[h]=(nd[h]||0)+w*ga;ed[h]=(ed[h]||0)+w*ma*T[a].a; nd[a]=(nd[a]||0)+w*gh;ed[a]=(ed[a]||0)+w*mh*T[h].a;}
+  for(const id in T){const t=T[id],k=P.k;t.a=((na[id]||0)+k*t.pa*1.3)/((ea[id]||0)+k*1.3);t.d=((nd[id]||0)+k*t.pd*1.3)/((ed[id]||0)+k*1.3)}
+ }
+ return { mh, ma, eq };
+}
+function analyser(m, finis, rangs, f = forces(finis, [], m.utcDate)) {
   const ld = joues(finis, m.homeTeam.id), le = joues(finis, m.awayTeam.id);
   if (ld.length < 5 || le.length < 5) return null;
   const d = bilan(ld, m.homeTeam.id, rangs, true, m.utcDate);
   const e = bilan(le, m.awayTeam.id, rangs, false, m.utcDate);
-  let lh = (d.attaque + e.defense) / 2;
-  let la = (e.attaque + d.defense) / 2;
+  // Forces d'attaque et de défense ajustées à la valeur des adversaires
+  const fd = f.eq(m.homeTeam.id), fe = f.eq(m.awayTeam.id);
+  let lh = f.mh * fd.a * fe.d;
+  let la = f.ma * fe.a * fd.d;
   lh *= facteurForme(d.stats.forme);
   la *= facteurForme(e.stats.forme);
   lh *= facteurFatigue(d.stats.repos);
@@ -134,9 +155,11 @@ function analyser(m, finis, rangs) {
   lh = Math.max(0.2, Math.min(3.8, lh));
   la = Math.max(0.2, Math.min(3.8, la));
   const h = poissonVec(lh), a = poissonVec(la);
+  // Correction des petits scores (Dixon-Coles) : la loi de Poisson sous-estime les nuls
+  const R = -0.08, corr = (i, j) => i > 1 || j > 1 ? 1 : i + j === 0 ? 1 - lh * la * R : i === 0 && j === 1 ? 1 + lh * R : i === 1 && j === 0 ? 1 + la * R : 1 - R;
   const t = { "1": 0, N: 0, "2": 0, "+1.5": 0, "+2.5": 0, total: 0 };
   h.forEach((ph, i) => a.forEach((pa, j) => {
-    const p = ph * pa;
+    const p = ph * pa * corr(i, j);
     t.total += p;
     t[i > j ? "1" : i < j ? "2" : "N"] += p;
     if (i + j > 1) t["+1.5"] += p;
@@ -145,7 +168,7 @@ function analyser(m, finis, rangs) {
   for (const k of ["1", "N", "2", "+1.5", "+2.5"]) t[k] /= t.total;
   const scores = [], totaux = [];
   h.forEach((ph, i) => a.forEach((pa, j) => {
-    const p = (ph * pa) / t.total;
+    const p = (ph * pa * corr(i, j)) / t.total;
     scores.push([`${i} - ${j}`, p]);
     totaux[i + j] = (totaux[i + j] || 0) + p;
   }));
@@ -153,8 +176,9 @@ function analyser(m, finis, rangs) {
   const buts = totaux.indexOf(Math.max(...totaux.filter(v => v != null)));
   let btts = 0, moins35 = 0;
   h.forEach((ph, i) => a.forEach((pa, j) => {
-    if (i && j) btts += (ph * pa) / t.total;
-    if (i + j < 4) moins35 += (ph * pa) / t.total;
+    const p = (ph * pa * corr(i, j)) / t.total;
+    if (i && j) btts += p;
+    if (i + j < 4) moins35 += p;
   }));
   const plus = {
     c1x: pc(t["1"] + t.N), cx2: pc(t.N + t["2"]), c12: pc(t["1"] + t["2"]),
@@ -171,15 +195,12 @@ function analyser(m, finis, rangs) {
   if ((d.stats.repos ?? 5) <= 2 || (e.stats.repos ?? 5) <= 2) confiance -= 8;
   if (ld.length < 8 || le.length < 8) confiance -= 6;
   confiance = Math.max(15, Math.min(92, confiance));
-  const seuil1 = confiance >= 60 ? 0.55 : 0.58;
-  const seuil25 = confiance >= 60 ? 0.55 : 0.58;
-  const seuil15 = confiance >= 60 ? 0.70 : 0.74;
+  // Seuils prudents : moins de signaux, mais plus fiables
   let signal = null;
-  if (t["1"] >= seuil1 && t["1"] >= t["2"] && t["1"] >= t.N) signal = "1";
-  else if (t["2"] >= seuil1 && t["2"] >= t["1"] && t["2"] >= t.N) signal = "2";
-  else if (t["+2.5"] >= seuil25) signal = "+2.5";
-  else if (t["+1.5"] >= seuil15) signal = "+1.5";
-  if (confiance < 45) signal = null;
+  if (t["1"] >= 0.60 && t["1"] > t["2"]) signal = "1";
+  else if (t["2"] >= 0.55) signal = "2";
+  else if (t["+2.5"] >= 0.62) signal = "+2.5";
+  else if (t["+1.5"] >= 0.78) signal = "+1.5";
   const motifs = [];
   const nomD = m.homeTeam.shortName || m.homeTeam.name;
   const nomE = m.awayTeam.shortName || m.awayTeam.name;
@@ -221,13 +242,29 @@ async function analyse(req, res) {
     const codes = [...new Set(avenir.map(m => m.competition.code))].slice(0, 6);
     const pronos = {};
     let complet = true;
-    await Promise.all(codes.map(async code => {
+    const termines = liste => liste.filter(m => m.status === "FINISHED" && score(m).home != null);
+    // Les saisons en cours d'abord, pour respecter la limite de football-data.org
+    const saisons = await Promise.all(codes.map(code => lire(`/competitions/${code}/matches`).catch(() => null)));
+    // Saison précédente : sert de base quand la saison en cours est courte (gardée une semaine)
+    const anciennes = await Promise.all(codes.map(async (code, i) => {
+      const annee = Number(String(saisons[i]?.matches?.[0]?.season?.startDate || "").slice(0, 4));
+      if (!annee) return [];
       try {
-        const saison = await lire(`/competitions/${code}/matches`);
-        const finis = saison.matches.filter(m => m.status === "FINISHED" && score(m).home != null);
+        const r = await fetch(`${API}/competitions/${code}/matches?season=${annee - 1}`, {
+          headers: { "X-Auth-Token": process.env.FOOTBALL_API_KEY },
+          cf: { cacheTtlByStatus: { "200-299": 604800, "300-599": 0 }, cacheEverything: true }
+        });
+        return r.ok ? termines((await r.json()).matches) : [];
+      } catch (e) { return []; }
+    }));
+    await Promise.all(codes.map(async (code, i) => {
+      try {
+        const saison = saisons[i];
+        const finis = termines(saison.matches);
         const rangs = classement(finis);
+        const f = forces(finis, anciennes[i], new Date());
         for (const m of avenir.filter(x => x.competition.code === code)) {
-          const resultat = analyser(m, finis, rangs);
+          const resultat = analyser(m, finis, rangs, f);
           if (resultat) pronos[m.id] = resultat;
         }
       } catch (e) { complet = false; }
