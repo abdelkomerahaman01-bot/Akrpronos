@@ -179,7 +179,7 @@ window.akrLogo=function(url,nom,taille){
  taille=taille||48;
  const t=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
  const n=String(nom||"").trim()||"?";
- if(/^https:\/\//i.test(url||"")){
+ if(/^(https:\/\/|\/api\/logo\?)/i.test(url||"")){
   return `<img src="${t(url)}" alt="${t(n)}" width="${taille}" height="${taille}" loading="lazy" decoding="async" onerror="window.akrLogoFallback&&window.akrLogoFallback(this)">`;
  }
  const mots=n.replace(/[^\p{L}\p{N} ]/gu," ").split(/\s+/).filter(Boolean);
@@ -231,7 +231,7 @@ try{const x=localStorage.getItem("theme");if(x)document.documentElement.dataset.
 <div id="vedette"></div>
 <section id="direct"><h2 style="color:var(--lime)">● En direct</h2>
 <input class="chercher" type="search" data-filtre aria-label="Chercher une équipe ou un championnat" placeholder="Chercher une équipe ou un championnat">
-<div id="live"><p class="lead">Chargement…</p></div><div id="plive"></div></section>
+<div id="live"><p class="lead">Chargement…</p></div><div id="plive"></div><div id="blive"></div></section>
 <section id="pronos"><h2>Pronostics</h2><div class="onglets"><button type="button" data-sport="foot" aria-pressed="true">⚽ Football</button><button type="button" data-sport="basket" aria-pressed="false">🏀 Basket</button></div><div id="jours" role="group" aria-label="Choisir le jour"></div><h3 id="titre-jour"></h3>
 <input class="chercher" type="search" data-filtre aria-label="Chercher une équipe ou un championnat" placeholder="Chercher une équipe ou un championnat">
 <div id="pbasket" hidden></div><p class="lead pfoot" style="font-size:.85rem">« Signal auto » (modèle v2) : force + forme + H2H + fatigue. Sans xG ni absences. Aucun gain garanti.</p><div id="list"></div><div id="pterm"></div><p class="pfoot"><a class="part" style="background:#d4ff3f" href="#plus">⚽ Voir tous les autres championnats</a></p><div id="pautres" class="pfoot"></div></section>
@@ -372,11 +372,11 @@ window.noterAutre=m=>{
  if(m.sd!=null&&m.se!=null){window.finir(k,m.sd,m.se);window.finirMatch(m.dom,m.ext,m.debut,m.sd,m.se)}
  if(!p)return;
  const pari=p.signal||(p.p1>=55?"1":p.p2>=55?"2":p.o25>=55?"+2.5":p.o15>=70?"+1.5":null);
- if(pari)window.noter(k,{dom:m.dom,ext:m.ext,ligue:m.ligue,debut:m.debut,pari});
+ if(pari)window.noter(k,{domLogo:m.domLogo,extLogo:m.extLogo,ligueLogo:m.ligueLogo,dom:m.dom,ext:m.ext,ligue:m.ligue,debut:m.debut,pari});
 };
 window.noterBasket=m=>{
  const p=m.prono,k=cleBasket(m),debut=new Date(m.debut);
- if(p&&Math.max(p.p1,p.p2)>=65)window.noter(k,{dom:m.dom,ext:m.ext,ligue:m.ligue,debut:m.debut,pari:p.p1>p.p2?"1":"2",sport:"b"});
+ if(p&&Math.max(p.p1,p.p2)>=65)window.noter(k,{domLogo:m.domLogo,extLogo:m.extLogo,ligueLogo:m.ligueLogo,dom:m.dom,ext:m.ext,ligue:m.ligue,debut:m.debut,pari:p.p1>p.p2?"1":"2",sport:"b"});
  // Score connu ou 4 h après le début hors direct
  if(m.sd!=null&&m.se!=null&&(!m.direct||Date.now()-debut>4*3600000)){
   window.finir(k,m.sd,m.se);window.finirMatch(m.dom,m.ext,m.debut,m.sd,m.se);
@@ -421,8 +421,9 @@ async function lireCommun(){
 }
 const dateJour=n=>jour(Date.now()+n*86400000);
 const nomJour=n=>({"-1":"Hier","0":"Aujourd’hui","1":"Demain","2":"Après-demain"})[n]||new Date(Date.now()+n*86400000).toLocaleDateString(window.LOC,{timeZone:TZ,weekday:"short",day:"numeric",month:"short"});
+const image=(u,n)=>window.akrLogo(u||window.akrLogos?.[n],n,22);
 const ligne=x=>{const etat=x.score?(reussi(x)?'<span class="ok">✅ Gagné</span>':'<span class="ko">❌ Perdu</span>'):"⏳ En attente";
- return `<article class="card"><div class="top"><span>${x.sport==="b"?"🏀":"⚽"} ${t(x.ligue)}</span><span>${etat}</span></div><p class="duel"><b>${t(x.dom)}</b> ${x.score?x.score[0]+" - "+x.score[1]:"–"} <b>${t(x.ext)}</b></p><p class="mini">Pronostic : ${t(libelle(x))} · ${new Date(x.debut).toLocaleTimeString(window.LOC,{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}</p></article>`};
+ return `<article class="card"><div class="top"><span>${x.sport==="b"?"🏀":"⚽"} ${image(x.ligueLogo,x.ligue)} ${t(x.ligue)}</span><span>${etat}</span></div><p class="duel">${image(x.domLogo,x.dom)} <b>${t(x.dom)}</b> ${x.score?x.score[0]+" - "+x.score[1]:"–"} ${image(x.extLogo,x.ext)} <b>${t(x.ext)}</b></p><p class="mini">Pronostic : ${t(libelle(x))} · ${new Date(x.debut).toLocaleTimeString(window.LOC,{timeZone:TZ,hour:"2-digit",minute:"2-digit"})}</p></article>`};
 window.voirEval=()=>{
  const zone=document.getElementById("eval");if(!zone)return;
  const brut=Object.values(tout()).filter(x=>(x.sport==="b")===(sportEval==="b"));
@@ -471,12 +472,13 @@ async function regler(){
  for(const [k,x] of attente){
   const m=finis.find(m=>m.sport===(x.sport==="b"?"b":"f")&&meme(m.dom,x.dom)&&meme(m.ext,x.ext)&&Math.abs(new Date(m.debut)-new Date(x.debut))<43200000
    &&(x.sport!=="b"||(m.sd!==m.se&&Date.now()-new Date(x.debut)>5400000)));
-  if(m){carnet[k]={...x,score:[Number(m.sd),Number(m.se)]};change=true}
+  if(m){carnet[k]={...x,domLogo:x.domLogo||m.domLogo,extLogo:x.extLogo||m.extLogo,ligueLogo:x.ligueLogo||m.ligueLogo,score:[Number(m.sd),Number(m.se)]};change=true}
  }
  if(change)sauver();
  return change;
 }
 let occupe=false,encore=false;
+const logosVus=new Set();
 async function evaluer(){
  if(occupe){encore=true;return}occupe=true;
  const b=document.getElementById("evaluer");if(b)b.textContent="Évaluation…";
@@ -492,6 +494,9 @@ async function evaluer(){
   for(const v of voulus){
    try{const r=await fetch("/api/"+v);if(!r.ok)continue;(await r.json()).matches.forEach(m=>v[0]==="a"?window.noterAutre(m):window.noterBasket(m))}catch(e){}
   }
+  const manque=Object.values(tout()).some(x=>jour(x.debut)===dateJour(choisi)&&(x.sport==="b")===(sportEval==="b")&&!(x.domLogo||window.akrLogos?.[x.dom]));
+  const cleLogos=sportEval+choisi;
+  if(manque&&choisi<=0&&!logosVus.has(cleLogos)){logosVus.add(cleLogos);try{await fetch(`/api/scores?s=${sportEval==="b"?"basket":"foot"}&d=${choisi}`)}catch(e){}}
  }finally{occupe=false;window.voirEval();if(encore){encore=false;evaluer()}}
 }
 document.addEventListener("click",e=>{
@@ -639,7 +644,7 @@ async function charger(){
   for(const m of matches){
    const s=score(m),manuel=prono(m),pari=manuel?manuel.signal:auto[m.id]?.signal;
    const cle="f|"+m.id;
-   if(["TIMED","SCHEDULED"].includes(m.status)&&pari)window.noter(cle,{dom:nom(m.homeTeam),ext:nom(m.awayTeam),ligue:m.competition.name,debut:m.utcDate,pari});
+   if(["TIMED","SCHEDULED"].includes(m.status)&&pari)window.noter(cle,{domLogo:m.homeTeam.crest,extLogo:m.awayTeam.crest,ligueLogo:m.competition.emblem,dom:nom(m.homeTeam),ext:nom(m.awayTeam),ligue:m.competition.name,debut:m.utcDate,pari});
    if(m.status==="FINISHED"&&s.home!=null)window.finir(cle,s.home,s.away);
   }
   window.voirEval();
@@ -1014,7 +1019,15 @@ async function charger(){
    html="<h2>En attendant : prochains coups d’envoi</h2>"+d.prochains.map(m=>carte(m,false)).join("");
   }
   zone.innerHTML=html;
+  basketDirect(d.basket);
  }catch(e){}
+}
+function basketDirect(liste){
+ const b=document.getElementById("blive");
+ if(!liste){b.innerHTML='<h2>🏀 Basket en direct</h2><p class="lead">Basket indisponible pour le moment.</p>';return}
+ const g=new Map();
+ for(const m of liste){g.has(m.ligue)||g.set(m.ligue,[]);g.get(m.ligue).push(m)}
+ b.innerHTML="<h2>🏀 Basket en direct</h2>"+([...g].map(([k,l])=>`<h3 class="champ">${t(k)} <small>${l.length}</small></h3>`+l.map(m=>`<article class="card"><div class="top"><span>${t(m.ligue)}</span><span><span class="chrono"><i></i> En cours</span></span></div><div class="affiche"><div>${img(m.domLogo,m.dom)}<span>${t(m.dom)}</span></div><b>${m.sd!=null&&m.se!=null?t(m.sd)+" - "+t(m.se):"—"}</b><div>${img(m.extLogo,m.ext)}<span>${t(m.ext)}</span></div></div></article>`).join("")).join("")||'<p class="lead">Aucun match de basket en direct pour le moment.</p>');
 }
 addEventListener("hashchange",charger);charger();setInterval(charger,30000);
 })();
@@ -1249,9 +1262,11 @@ setInterval(()=>{if(choisi===0)charger()},120000);
 <script>
 (()=>{
 /* Logos des championnats : ceux des fournisseurs, sinon un badge aux initiales */
-const logos={},sur=u=>/^https:\/\//.test(u||"");
+let logos={};const sur=u=>/^(https:\/\/|\/api\/logo\?)/.test(u||"");
+try{logos=JSON.parse(localStorage.getItem("logos"))||{}}catch(e){}
+window.akrLogos=logos;
 const noter=d=>{
- for(const m of d?.matches||[]){
+ for(const m of [...(d?.matches||[]),...(d?.basket||[]),...(d?.prochains||[])]){
   const c=m.competition;
   if(c&&sur(c.emblem))logos[c.name]=c.emblem;
   if(m.ligue&&sur(m.ligueLogo))logos[m.ligue]=m.ligueLogo;
@@ -1260,6 +1275,7 @@ const noter=d=>{
   if(m.homeTeam?.name&&sur(m.homeTeam.crest))logos[m.homeTeam.shortName||m.homeTeam.name]=m.homeTeam.crest;
   if(m.awayTeam?.name&&sur(m.awayTeam.crest))logos[m.awayTeam.shortName||m.awayTeam.name]=m.awayTeam.crest;
  }
+ try{const k=Object.keys(logos);for(const x of k.slice(0,Math.max(0,k.length-1500)))delete logos[x];localStorage.setItem("logos",JSON.stringify(logos))}catch(e){}
 };
 const vraiFetch=window.fetch.bind(window);
 window.fetch=async(...a)=>{const r=await vraiFetch(...a);if(String(a[0]).startsWith("/api/")&&r.ok)try{noter(await r.clone().json())}catch(e){}return r};
@@ -1280,7 +1296,7 @@ function decorer(e){
 /* Version anglaise */
 const anglais=window.LOC==="en-GB";
 const D={
-"Entrer":"Enter","En direct":"Live","● En direct":"● Live","Pronostics":"Predictions","Résultats":"Results","Scores":"Scores","Notre méthode":"Our method","Notre méthode ↗":"Our method ↗",
+"Entrer":"Enter","🏀 Basket en direct":"🏀 Live basketball","Aucun match de basket en direct pour le moment.":"No live basketball game right now.","Basket indisponible pour le moment.":"Basketball unavailable right now.","En direct":"Live","● En direct":"● Live","Pronostics":"Predictions","Résultats":"Results","Scores":"Scores","Notre méthode":"Our method","Notre méthode ↗":"Our method ↗",
 "Signal football":"Football signal","Lire le match.":"Read the match.","Jouer le signal.":"Play the signal.",
 "Les pronostics football qui vont à l’essentiel. Une lecture claire, des signaux précis, avant le coup d’envoi.":"Football predictions that go straight to the point. A clear reading and precise signals before kick-off.",
 "Voir les pronostics ↗":"See predictions ↗","Code promo 1xBet":"1xBet promo code","Saisissez ce code à l’inscription sur 1xBet. AKRPRONOS peut recevoir une commission.":"Enter this code when you sign up on 1xBet. AKRPRONOS may receive a commission.",
@@ -1663,4 +1679,5 @@ document.addEventListener("click",e=>{
 });
 })();
 </script>
+<style>.duel img,.duel .lbadge,.top img,.top .lbadge{width:22px;height:22px;object-fit:contain;vertical-align:middle;border-radius:50%}.duel img,.top img{background:#fff}.top .lbadge,.duel .lbadge{font-size:.55rem;display:inline-grid}</style>
 </body></html>
