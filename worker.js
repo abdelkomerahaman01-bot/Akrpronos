@@ -385,7 +385,7 @@ const footDeSportApi = x => ({
   dom: x.home_team, domLogo: lg("foot", x.home_id, x.home_logo), ext: x.away_team, extLogo: lg("foot", x.away_id, x.away_logo), sd: x.home_score, se: x.away_score
 });
 const nomLigue = g => typeof g.league === "object" && g.league ? g.league.name : String(g.league);
-const logoBasket = g => g.league?.id ? `https://sportapi.ai/api/basketball/leagues/${g.league.id}/logo` : undefined;
+const logoBasket = g => g.league?.id ? lg("lb", g.league.id) : undefined;
 const basketDeSportApi = g => ({
   debut: utc(g.start), ligue: nomLigue(g), ligueLogo: logoBasket(g), pays: "",
   etat: g.live ? "LIVE" : /postpon|cancel|susp/i.test(g.status) ? "PST" : new Date(utc(g.start)) > Date.now() ? "NS" : "FT",
