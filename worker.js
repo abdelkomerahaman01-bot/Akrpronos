@@ -796,6 +796,7 @@ async function mettreAJour(env, quand) {
     const jourVise = [0, 1, 2, 0, 1, 3, 0, 1, 4, 0, 1, 5, 0, 1, 6, 0, 1, 7][rang % 18];
     for (const m of (await (await autres(env, jourVise)).json()).matches || []) {
       const p = m.prono;
+      if (!p) continue; // match déjà fini : pas de pronostic à écrire
       const pari = p.p1 >= 55 ? "1" : p.p2 >= 55 ? "2" : p.o25 >= 55 ? "+2.5" : p.o15 >= 70 ? "+1.5" : null;
       if (pari) noter(cle(m), { domLogo: m.domLogo, extLogo: m.extLogo, dom: m.dom, ext: m.ext, ligue: m.ligue, debut: m.debut, pari });
     }
