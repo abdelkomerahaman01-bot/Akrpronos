@@ -1793,4 +1793,21 @@ $("clq").addEventListener("input",ligues);
 addEventListener("hashchange",charger);charger();
 })();
 </script>
+<style>
+#direct:not(.vb) #blive{display:none}
+#direct.vb>:not(h2:first-child):not(.dsports):not(#blive){display:none!important}
+#blive>h2{display:none}
+</style>
+<script>
+(()=>{
+const s=document.getElementById("direct"),o=document.createElement("div");
+o.className="onglets dsports";
+o.innerHTML='<button type="button" data-ds="foot" aria-pressed="true">⚽ Football</button><button type="button" data-ds="basket" aria-pressed="false">🏀 Basket</button>';
+s.querySelector("h2").after(o);
+o.addEventListener("click",e=>{const b=e.target.closest("[data-ds]");if(!b)return;
+ s.classList.toggle("vb",b.dataset.ds==="basket");
+ o.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+});
+})();
+</script>
 </body></html>
