@@ -714,7 +714,7 @@ window.akrInstallPrompt=async()=>{
  // iOS / navigateurs sans prompt natif
  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
  alert(ios
-  ?"Sur iPhone : touchez le bouton Partager, puis « Sur l’écran d’accueil »."
+  ?"Sur iPhone :\n1. Ouvrez le site dans Safari (pas dans WhatsApp ou Facebook).\n2. Touchez Partager (carré avec une flèche ↑), en bas, ou d’abord les trois points ⋯.\n3. Choisissez « Sur l’écran d’accueil », puis « Ajouter »."
   :"Utilisez le menu du navigateur → « Installer l’application » ou « Ajouter à l’écran d’accueil ».");
 };
 addEventListener("beforeinstallprompt",e=>{
@@ -728,7 +728,7 @@ non.onclick=cacherSession;
 ferme.onclick=cacherDef;
 // iOS : pas d'événement beforeinstallprompt → on propose quand même jusqu'à ✕
 if(/iphone|ipad|ipod/i.test(navigator.userAgent)){
- document.getElementById("itexte").textContent="Installez AKRPRONOS : touchez Partager, puis « Sur l’écran d’accueil ».";
+ document.getElementById("itexte").textContent="iPhone : ouvrez ce site dans Safari, touchez Partager ↑ (ou ⋯ puis Partager), puis « Sur l’écran d’accueil ».";
  montrer();
 }
 // Android / desktop : si l'événement tarde, on affiche quand même un rappel (sauf si déjà refusé)
