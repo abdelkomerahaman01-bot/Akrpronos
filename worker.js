@@ -793,7 +793,7 @@ const alea = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 const rep = (data, status = 200) => Response.json(data, { status, headers: { "cache-control": "no-store" } });
 const profilPropre = p => ({
   avatar: ["⚽", "🏀", "🦁", "🔥", "👑", "⭐"].includes(p?.avatar) ? p.avatar : "⚽",
-  theme: ["marine", "or", "stade", "neon", "clair"].includes(p?.theme) ? p.theme : "marine",
+  theme: ["prestige", "marine", "or", "stade", "neon", "clair"].includes(p?.theme) ? p.theme : "marine",
   favoris: Array.isArray(p?.favoris) ? p.favoris.slice(0, 50).map(x => String(x).slice(0, 60)) : []
 });
 

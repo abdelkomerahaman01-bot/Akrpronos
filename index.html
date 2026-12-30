@@ -205,7 +205,7 @@ window.akrLogoFallback=function(img){
 <p class="credit-akr" translate="no">BY ĂĶŘ</p>
 </div>
 <script>window.LOC="fr-FR";try{if(localStorage.getItem("langue")==="en"){window.LOC="en-GB";document.documentElement.lang="en"}}catch(e){}
-try{const x=localStorage.getItem("theme");if(x)document.documentElement.dataset.theme=x}catch(e){}</script>
+try{let x=localStorage.getItem("theme");if(!localStorage.getItem("prestige1")){localStorage.setItem("prestige1","1");if(!x||x==="marine"){x="prestige";localStorage.setItem("theme",x)}}if(x)document.documentElement.dataset.theme=x}catch(e){}</script>
 <header><div class="wrap">
 <div class="bar"><div class="logo orbite"><b>AKR</b>PRONOS<span class="ox" aria-hidden="true"><span class="oy">⚽</span></span></div>
 <button id="code" aria-label="Copier le code promo 1xBet 1AKR">Code promo 1xBet
@@ -1052,7 +1052,7 @@ addEventListener("hashchange",charger);charger();setInterval(charger,30000);
 <h3>🌍 Langue / Language</h3><div class="onglets"><button type="button" data-lang="fr">🇫🇷 Français</button><button type="button" data-lang="en">🇬🇧 English</button></div>
 <label for="p-langue">Autres langues</label><select id="p-langue"><option value="">🌐 Autres langues…</option><option value="es" translate="no">Español</option><option value="pt" translate="no">Português</option><option value="de" translate="no">Deutsch</option><option value="it" translate="no">Italiano</option><option value="nl" translate="no">Nederlands</option><option value="ar" translate="no">العربية</option><option value="zh-CN" translate="no">中文 (简体)</option><option value="zh-TW" translate="no">中文 (繁體)</option><option value="hi" translate="no">हिन्दी</option><option value="bn" translate="no">বাংলা</option><option value="ur" translate="no">اردو</option><option value="fa" translate="no">فارسی</option><option value="ru" translate="no">Русский</option><option value="uk" translate="no">Українська</option><option value="pl" translate="no">Polski</option><option value="ro" translate="no">Română</option><option value="el" translate="no">Ελληνικά</option><option value="tr" translate="no">Türkçe</option><option value="sv" translate="no">Svenska</option><option value="no" translate="no">Norsk</option><option value="da" translate="no">Dansk</option><option value="fi" translate="no">Suomi</option><option value="cs" translate="no">Čeština</option><option value="hu" translate="no">Magyar</option><option value="he" translate="no">עברית</option><option value="ja" translate="no">日本語</option><option value="ko" translate="no">한국어</option><option value="vi" translate="no">Tiếng Việt</option><option value="th" translate="no">ไทย</option><option value="id" translate="no">Bahasa Indonesia</option><option value="ms" translate="no">Bahasa Melayu</option><option value="tl" translate="no">Filipino</option><option value="sw" translate="no">Kiswahili</option><option value="ha" translate="no">Hausa</option><option value="yo" translate="no">Yorùbá</option><option value="ig" translate="no">Igbo</option><option value="am" translate="no">አማርኛ</option><option value="so" translate="no">Soomaali</option><option value="zu" translate="no">isiZulu</option><option value="af" translate="no">Afrikaans</option><option value="ln" translate="no">Lingála</option><option value="ff" translate="no">Fulfulde</option><option value="wo" translate="no">Wolof</option><option value="mg" translate="no">Malagasy</option><option value="rw" translate="no">Kinyarwanda</option><option value="ta" translate="no">தமிழ்</option><option value="te" translate="no">తెలుగు</option><option value="ne" translate="no">नेपाली</option><option value="my" translate="no">မြန်မာ</option><option value="km" translate="no">ខ្មែរ</option></select>
 <p class="mini">Traduction automatique par Google : elle peut contenir des erreurs. Pour vous connecter à votre compte, revenez sur le site normal.</p>
-<h3>🎨 Thème</h3><div class="themes"><button type="button" data-choix="marine"><i style="background:linear-gradient(135deg,#13213a 50%,#19d3ae 50%,#19d3ae 75%,#d4ff3f 75%)"></i>Nuit marine</button><button type="button" data-choix="or"><i style="background:linear-gradient(135deg,#0d0d0f 50%,#f5c542 50%,#f5c542 75%,#ffe08a 75%)"></i>Noir et or</button><button type="button" data-choix="stade"><i style="background:linear-gradient(135deg,#0b2118 50%,#3ddc84 50%,#3ddc84 75%,#eaff6b 75%)"></i>Vert stade</button><button type="button" data-choix="neon"><i style="background:linear-gradient(135deg,#1a1030 50%,#c77dff 50%,#c77dff 75%,#5ef2ff 75%)"></i>Violet néon</button><button type="button" data-choix="clair"><i style="background:linear-gradient(135deg,#f3f5f9 50%,#0b7a63 50%,#0b7a63 75%,#1d4ed8 75%)"></i>Clair</button></div>
+<h3>🎨 Thème</h3><div class="themes"><button type="button" data-choix="prestige"><i style="background:linear-gradient(135deg,#0a0f1d 50%,#e8c268 50%,#e8c268 75%,#ffe6a3 75%)"></i>Prestige (or)</button><button type="button" data-choix="marine"><i style="background:linear-gradient(135deg,#13213a 50%,#19d3ae 50%,#19d3ae 75%,#d4ff3f 75%)"></i>Nuit marine</button><button type="button" data-choix="or"><i style="background:linear-gradient(135deg,#0d0d0f 50%,#f5c542 50%,#f5c542 75%,#ffe08a 75%)"></i>Noir et or</button><button type="button" data-choix="stade"><i style="background:linear-gradient(135deg,#0b2118 50%,#3ddc84 50%,#3ddc84 75%,#eaff6b 75%)"></i>Vert stade</button><button type="button" data-choix="neon"><i style="background:linear-gradient(135deg,#1a1030 50%,#c77dff 50%,#c77dff 75%,#5ef2ff 75%)"></i>Violet néon</button><button type="button" data-choix="clair"><i style="background:linear-gradient(135deg,#f3f5f9 50%,#0b7a63 50%,#0b7a63 75%,#1d4ed8 75%)"></i>Clair</button></div>
 <h3>🔔 Notifications</h3>
 <p class="mini" id="n-etat">État : vérification…</p>
 <label class="coche"><input type="checkbox" id="n-actif"> Activer les notifications</label>
@@ -1317,7 +1317,7 @@ const D={
 "Accueil":"Home","Direct":"Live","Pronos":"Picks","Favoris":"Favourites","Méthode":"Method",
 "⚙️ Paramètres":"⚙️ Settings","👤 Mon compte":"👤 My account","Invité":"Guest","Pseudo":"Username","Mot de passe (8 caractères pour un nouveau compte)":"Password (at least 6 characters)","J’ai 18 ans ou plus (pour créer un compte)":"I am 18 or older (to create an account)",
 "Se connecter":"Log in","🌐 Autres langues…":"🌐 Other languages…","Autres langues":"Other languages","Traduction automatique par Google : elle peut contenir des erreurs. Pour vous connecter à votre compte, revenez sur le site normal.":"Automatic translation by Google: it may contain mistakes. To log in to your account, return to the normal site.","Créer mon compte":"Create my account","Aucun e-mail demandé : un mot de passe oublié ne peut pas être récupéré. N’utilisez pas celui de votre compte 1xBet ou Mobile Money.":"No e-mail needed, so a forgotten password cannot be recovered. Do not reuse your 1xBet or Mobile Money password.",
-"Avatar, thème et favoris sont gardés dans votre compte.":"Your avatar, theme and favourites are saved in your account.","Se déconnecter":"Log out","Supprimer mon compte":"Delete my account","🎨 Thème":"🎨 Theme","Nuit marine":"Navy night","Noir et or":"Black and gold","Vert stade":"Stadium green","Violet néon":"Neon purple","Clair":"Light",
+"Avatar, thème et favoris sont gardés dans votre compte.":"Your avatar, theme and favourites are saved in your account.","Se déconnecter":"Log out","Supprimer mon compte":"Delete my account","🎨 Thème":"🎨 Theme","Nuit marine":"Navy night","Prestige (or)":"Prestige (gold)","Noir et or":"Black and gold","Vert stade":"Stadium green","Violet néon":"Neon purple","Clair":"Light",
 "Gagnés":"Won","Perdus":"Lost","En attente":"Pending","⏳ En attente":"⏳ Pending","Réussite":"Success","✅ Gagné":"✅ Won","❌ Perdu":"❌ Lost","Gagné":"Won","Perdu":"Lost",
 "🔄 Évaluer les pronostics":"🔄 Check predictions","Évaluation…":"Checking…","Total des 7 derniers jours":"Last 7 days total","Vos pronostics manuels":"Your manual predictions",
 "Seuls les pronostics enregistrés avant le match sont comptés : ceux de l’historique commun et ceux de ce téléphone.":"Only predictions saved before the match are counted: from the shared history and from this phone.",
@@ -1680,4 +1680,37 @@ document.addEventListener("click",e=>{
 })();
 </script>
 <style>.duel img,.duel .lbadge,.top img,.top .lbadge{width:22px;height:22px;object-fit:contain;vertical-align:middle;border-radius:50%}.duel img,.top img{background:#fff}.top .lbadge,.duel .lbadge{font-size:.55rem;display:inline-grid}</style>
+<style id="prestige">
+:root[data-theme=prestige]{--bg:#0a0f1d;--card:#131b2f;--line:#2b3552;--fg:#f6f4ee;--muted:#9aa3bb;--teal:#e8c268;--lime:#ffe6a3;--ink:#171204}
+:root[data-theme=prestige] body{background:radial-gradient(1200px 600px at 50% -10%,#1b2747 0,var(--bg) 60%) fixed var(--bg)}
+:root[data-theme=prestige] header{background:#0a0f1de6;backdrop-filter:blur(12px);border-bottom-color:#e8c26855}
+:root[data-theme=prestige] #bas{background:#0d1324f2;border-top:1px solid #e8c26855}
+:root[data-theme=prestige] main .card{background:linear-gradient(160deg,#18223b,#111829);border-color:#e8c26833;border-radius:14px;box-shadow:0 10px 24px #0006,inset 0 1px 0 #ffffff0d}
+:root[data-theme=prestige] :is(#entrer,.logo b){background:linear-gradient(110deg,#c9972f,#ffe6a3 45%,#d9ab45)!important;color:var(--ink)!important}
+/* Animations */
+main h2{position:relative}
+main h2::after{content:"";display:block;width:56px;height:3px;border-radius:3px;margin-top:6px;background:linear-gradient(90deg,var(--c,var(--teal)),transparent);transform-origin:left;animation:trait-h 2.6s ease-in-out infinite alternate}
+@keyframes trait-h{from{transform:scaleX(.5);opacity:.6}to{transform:scaleX(1.6);opacity:1}}
+.logo b{position:relative;overflow:hidden}
+.logo b::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#fffc 50%,transparent 70%);transform:translateX(-120%);animation:eclat 4s ease-in-out infinite}
+@keyframes eclat{55%{transform:translateX(-120%)}80%,100%{transform:translateX(120%)}}
+.affiche img,.affiche .tbadge{transition:transform .25s}
+.card:active .affiche :is(img,.tbadge){transform:scale(1.18) rotate(-6deg)}
+main .card{transition:transform .2s,border-color .2s}
+.card:active{transform:scale(.985);border-color:var(--teal)}
+@media (hover:hover){main .card:hover{transform:translateY(-3px);border-color:var(--teal)}}
+.vif,.chrono i{animation:battre 1.2s ease-in-out infinite}
+@keyframes battre{50%{opacity:.3}}
+.bil>div{animation:pop .5s cubic-bezier(.2,1.5,.4,1) both}
+.bil>div:nth-child(2){animation-delay:.08s}.bil>div:nth-child(3){animation-delay:.16s}.bil>div:nth-child(4){animation-delay:.24s}
+@keyframes pop{from{opacity:0;transform:scale(.7)}}
+.pb u{animation:remplir .9s ease-out both;transform-origin:left}
+@keyframes remplir{from{transform:scaleX(0)}}
+#progres{position:fixed;top:env(safe-area-inset-top,0px);left:0;height:3px;width:100%;transform:scaleX(0);transform-origin:left;background:linear-gradient(90deg,var(--teal),var(--lime));z-index:40;pointer-events:none}
+@media (prefers-reduced-motion:reduce){main h2::after,.logo b::after,.vif,.chrono i,.bil>div,.pb u{animation:none!important}.logo b::after{display:none}main .card,.affiche img{transition:none}}
+</style>
+<div id="progres" aria-hidden="true"></div>
+<script>
+addEventListener("scroll",()=>{const m=document.documentElement.scrollHeight-innerHeight;document.getElementById("progres").style.transform=`scaleX(${m>0?Math.min(1,scrollY/m):0})`},{passive:true});
+</script>
 </body></html>
