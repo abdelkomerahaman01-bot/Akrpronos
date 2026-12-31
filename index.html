@@ -1825,4 +1825,68 @@ for(const sel of ["footer","#reglages #ferme-param"]){
 }
 })();
 </script>
+<style>
+#top3{--c:#ffbe3d;margin-top:22px;padding:16px 14px;border-radius:18px;background:color-mix(in srgb,var(--c) 9%,transparent);border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
+#top3 .pick{margin:10px 0 0;text-align:center;font-weight:800;color:var(--c)}
+#taux table{width:100%;border-collapse:collapse;margin:8px 0 14px;font-variant-numeric:tabular-nums}
+#taux td,#taux th{padding:8px 4px;border-bottom:1px solid var(--line);text-align:right;font-size:.85rem}
+#taux td:first-child,#taux th:first-child{text-align:left}
+#taux small{color:var(--muted)}
+</style>
+<script>
+(()=>{
+const t=v=>String(v??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const lire=async u=>{try{const r=await fetch(u);return r.ok?await r.json():null}catch(e){return null}};
+const main=document.querySelector("main"),top=document.createElement("div");
+top.id="top3";top.hidden=!!location.hash&&location.hash!=="#top";
+top.innerHTML='<h2>🔥 Les 3 pronos les plus probables</h2><p class="lead">Chargement…</p>';
+main.insertBefore(top,document.getElementById("vedette"));
+
+// ---------- Les 3 pronos les plus probables des prochaines 24 h ----------
+const bientot=d=>{const x=new Date(d)-Date.now();return x>0&&x<864e5};
+const libelle=(pari,dom,ext)=>pari==="1"?"Victoire "+dom:pari==="2"?"Victoire "+ext:pari==="N"?"Match nul":pari==="+2.5"?"Plus de 2,5 buts":"Plus de 1,5 but";
+let liste=[],occupe=false,quand=0;
+function dessiner(){
+ const vus=new Set(),l=liste.filter(x=>new Date(x.debut)>Date.now()).sort((a,b)=>b.rang-a.rang||b.p-a.p).filter(x=>{const k=x.dom+"|"+x.ext;if(vus.has(k))return false;vus.add(k);return true}).slice(0,3);
+ top.innerHTML='<h2>🔥 Les 3 pronos les plus probables</h2>'+(l.map((x,i)=>`<article class="card"><div class="top"><span>${i+1}. ${x.sport} ${t(x.ligue)}</span><span>${t(new Date(x.debut).toLocaleString(window.LOC,{timeZone:"Africa/Douala",weekday:"short",hour:"2-digit",minute:"2-digit"}))}</span></div><div class="affiche"><div>${window.akrLogo(x.domLogo,x.dom,40)}<span>${t(x.dom)}</span></div><b>–</b><div>${window.akrLogo(x.extLogo,x.ext,40)}<span>${t(x.ext)}</span></div></div><p class="pick">${t(libelle(x.pari,x.dom,x.ext))} · ${Math.round(x.p)} %</p></article>`).join("")||'<p class="lead">Pas de pronostic assez net pour les prochaines 24 heures.</p>')+(l.length?'<p class="mini">Estimations pour les prochaines 24 heures. Les grands championnats de football passent en premier. Un pronostic à 80 % peut perdre : aucun gain garanti.</p>':"");
+}
+async function chargerTop(){
+ if(top.hidden||occupe)return;
+ if(Date.now()-quand<300000)return dessiner();
+ occupe=true;
+ try{
+  const [m,a,o0,o1,b0,b1]=await Promise.all(["/api/matchs","/api/analyse","/api/autres?d=0","/api/autres?d=1","/api/basket?d=0","/api/basket?d=1"].map(lire));
+  const l=[];
+  for(const x of m?.matches||[]){const r=a?.pronos?.[x.id];
+   if(r?.signal&&bientot(x.utcDate))l.push({rang:2,p:r.p,pari:r.signal,sport:"⚽",ligue:x.competition.name,debut:x.utcDate,dom:x.homeTeam.shortName||x.homeTeam.name,ext:x.awayTeam.shortName||x.awayTeam.name,domLogo:x.homeTeam.crest,extLogo:x.awayTeam.crest})}
+  for(const x of [...(o0?.matches||[]),...(o1?.matches||[])]){const r=x.prono;if(!r||!bientot(x.debut))continue;
+   const pari=r.signal||(r.p1>=55?"1":r.p2>=55?"2":r.o25>=55?"+2.5":r.o15>=70?"+1.5":null);
+   if(pari)l.push({rang:1,p:{"1":r.p1,"2":r.p2,"+2.5":r.o25,"+1.5":r.o15}[pari],pari,sport:"⚽",ligue:x.ligue,debut:x.debut,dom:x.dom,ext:x.ext,domLogo:x.domLogo,extLogo:x.extLogo})}
+  for(const x of [...(b0?.matches||[]),...(b1?.matches||[])]){const r=x.prono;
+   if(r&&bientot(x.debut)&&Math.max(r.p1,r.p2)>=65)l.push({rang:0,p:Math.max(r.p1,r.p2),pari:r.p1>r.p2?"1":"2",sport:"🏀",ligue:x.ligue,debut:x.debut,dom:x.dom,ext:x.ext,domLogo:x.domLogo,extLogo:x.extLogo})}
+  liste=l;if(m||o0||b0)quand=Date.now();
+  dessiner();
+ }finally{occupe=false}
+}
+
+// ---------- Taux de réussite par type, sur les vrais résultats du site ----------
+const bloc=document.createElement("div");bloc.id="taux";
+document.getElementById("resultats").appendChild(bloc);
+const gagne=x=>{const[h,a]=x.score;return x.pari==="1"?h>a:x.pari==="2"?a>h:x.pari==="N"?h===a:x.pari==="+1.5"?h+a>1:x.pari==="+2.5"?h+a>2:null};
+const TYPES=[["1","Victoire à domicile"],["2","Victoire à l’extérieur"],["N","Match nul"],["+1.5","Plus de 1,5 but"],["+2.5","Plus de 2,5 buts"]];
+async function taux(){
+ if(location.hash!=="#resultats")return;
+ let local={};try{local=JSON.parse(localStorage.getItem("carnet"))||{}}catch(e){}
+ const commun=(await lire("/api/historique"))?.carnet||{},tous={...local};
+ for(const k in commun)tous[k]={...tous[k],...commun[k]};
+ const finis=Object.values(tous).filter(x=>Array.isArray(x.score)&&gagne(x)!==null);
+ const ligne=(nom,l)=>{const g=l.filter(gagne).length;return `<tr><td>${nom}${l.length<20?" <small>(peu de matchs)</small>":""}</td><td>${g} / ${l.length}</td><td><b>${Math.round(g/l.length*100)} %</b></td></tr>`};
+ const tableau=(titre,l)=>l.length?`<h3>${titre}</h3><table><tr><th>Type</th><th>Gagnés</th><th>Réussite</th></tr>${TYPES.map(([c,n])=>{const s=l.filter(x=>x.pari===c);return s.length?ligne(n,s):""}).join("")}${ligne("<b>Total</b>",l)}</table>`:"";
+ bloc.innerHTML='<h2>📊 Taux de réussite par type</h2>'+(tableau("⚽ Football",finis.filter(x=>x.sport!=="b"))+tableau("🏀 Basket",finis.filter(x=>x.sport==="b"))||'<p class="lead">Aucun pronostic terminé pour le moment.</p>')+'<p class="mini">Calculé sur les résultats enregistrés des derniers jours (environ une semaine). Les résultats passés ne garantissent pas les prochains.</p>';
+}
+const maj=()=>{chargerTop();taux()};
+addEventListener("hashchange",()=>setTimeout(maj,50));
+setTimeout(maj,600);setInterval(maj,300000);
+})();
+</script>
 </body></html>
