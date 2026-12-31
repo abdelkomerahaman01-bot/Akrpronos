@@ -944,11 +944,13 @@ const chrono=m=>{
  if(!isNaN(n))return `<span class="chrono"><i></i> ${n}’</span>`;
  return `<span class="chrono"><i></i> ${t(m)}</span>`;
 };
+const details={},ouverts=new Set(),BOUTON="⚽ Buteurs et cartons";
 function carte(m,direct){
- const quand=direct?(m.etat==="HT"||m.minute==="HT"?"Mi-temps":m.minute!=null?chrono(m.minute):"En cours"):new Date(m.debut).toLocaleTimeString(window.LOC,{timeZone:"Africa/Douala",hour:"2-digit",minute:"2-digit"});
+ const quand=direct?(m.etat==="HT"||m.minute==="HT"?chrono("HT"):m.minute!=null&&m.minute!==""?chrono(String(m.minute).replace(/['’]/g,"")):'<span class="chrono"><i></i> En cours</span>'):new Date(m.debut).toLocaleTimeString(window.LOC,{timeZone:"Africa/Douala",hour:"2-digit",minute:"2-digit"});
  const score=direct&&m.sd!=null&&m.se!=null?t(m.sd)+" - "+t(m.se):"—";
- const id=m.id!=null?` data-id="${t(m.id)}"`:"";
- return `<article class="card"${id} data-dom="${t(m.dom)}" data-ext="${t(m.ext)}"><div class="top"><span>${t(m.ligue)}${m.pays?" · "+t(m.pays):""}</span><span>${quand}</span></div><div class="affiche"><div>${img(m.domLogo,m.dom)}<span>${t(m.dom)}</span></div><b>${score}</b><div>${img(m.extLogo,m.ext)}<span>${t(m.ext)}</span></div></div>${direct?"":`<p class="rebours" data-debut="${t(m.debut)}"></p>`}${direct&&m.id!=null?`<button type="button" class="voir-plus" data-ouvrir>Voir plus · buteurs & terrain</button><div class="detail-live" hidden></div>`:""}</article>`;
+ const id=m.id!=null?String(m.id):"",o=ouverts.has(id);
+ const bas=direct?(id?`<button type="button" class="voir-plus" data-ouvrir>${o?"Masquer":BOUTON}</button><div class="detail-live"${o?"":" hidden"}>${details[id]||""}</div>`:""):`<p class="rebours" data-debut="${t(m.debut)}"></p>`;
+ return `<article class="card" data-id="${t(id)}" data-dom="${t(m.dom)}" data-ext="${t(m.ext)}"><div class="top"><span>${t(m.ligue)}${m.pays?" · "+t(m.pays):""}</span><span>${quand}</span></div><div class="affiche"><div>${img(m.domLogo,m.dom)}<span>${t(m.dom)}</span></div><b>${score}</b><div>${img(m.extLogo,m.ext)}<span>${t(m.ext)}</span></div></div>${bas}</article>`;
 }
 function terrainHTML(lineups,ballon){
  if(!lineups||!lineups.length)return '<p class="mini">Compositions non disponibles.</p>';
@@ -971,36 +973,44 @@ function terrainHTML(lineups,ballon){
  return `<div class="terrain"><div class="ligne-med"></div><div class="rond-cent"></div>${place(a?.startXI,false)}${place(b?.startXI,true)}<span class="ballon" style="left:${bx}%;top:${by}%"></span></div>
  <p class="mini">${t(a?.team||"")} ${t(a?.formation||"")} vs ${t(b?.team||"")} ${t(b?.formation||"")} — ballon indicatif (dernier but).</p>`;
 }
-async function ouvrirDetail(btn){
- const card=btn.closest("article");
- const box=card.querySelector(".detail-live");
- if(!box)return;
- if(!box.hidden){box.hidden=true;btn.textContent="Voir plus · buteurs & terrain";return}
- const id=card.dataset.id;
- box.hidden=false;box.innerHTML='<p class="lead">Chargement du détail…</p>';
- btn.textContent="Masquer le détail";
- try{
-  const r=await fetch("/api/direct-detail?id="+encodeURIComponent(id));
-  const d=await r.json();
-  if(!r.ok)throw 0;
-  const goals=(d.events||[]).filter(e=>/Goal/i.test(e.type||""));
-  const byTeam={};
-  for(const g of goals){
-   const k=g.team||"?";
-   (byTeam[k]=byTeam[k]||[]).push(`${g.minute||"?"}' ${g.player||"?"}${g.detail&&/Penalty/i.test(g.detail)?" (pén.)":""}${g.detail&&/Own/i.test(g.detail)?" (csc)":""}`);
-  }
-  const teams=Object.keys(byTeam);
-  let buteurs='<div class="buteurs">';
-  if(!teams.length) buteurs+='<p class="mini">Aucun but listé pour l’instant.</p>';
-  else for(const team of teams){
-   buteurs+=`<div><h4>${t(team)}</h4><ul>${byTeam[team].map(x=>`<li>${t(x)}</li>`).join("")}</ul></div>`;
-  }
-  buteurs+='</div>';
-  box.innerHTML=buteurs+terrainHTML(d.lineups,d.ballon);
-  if(d.minute!=null){const c=card.querySelector(".top span:last-child");if(c)c.innerHTML=chrono(d.minute)}
-  if(d.sd!=null&&d.se!=null){const b=card.querySelector(".affiche b");if(b)b.textContent=d.sd+" - "+d.se}
- }catch(e){box.innerHTML='<p class="lead">Détail indisponible (quota ou fournisseur).</p>'}
+// « Man City » et « Manchester City » désignent la même équipe
+const mots=s=>String(s||"").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/\b(fc|cf|sc|afc)\b/g,"").split(/[^a-z0-9]+/).filter(Boolean);
+const meme=(a,b)=>{let x=mots(a),y=mots(b);if(x.length>y.length)[x,y]=[y,x];return !!x.length&&x.every(u=>y.some(v=>v.startsWith(u)||u.startsWith(v)&&v.length>3))};
+function completer(liste){
+ for(const card of document.querySelectorAll("#live article")){
+  const noms=card.querySelectorAll(".affiche span:not(.lbadge):not(.tbadge)");
+  const dom=noms[0]?.textContent.trim(),ext=noms[noms.length-1]?.textContent.trim();
+  const m=liste.find(x=>meme(x.dom,dom)&&meme(x.ext,ext));
+  if(!m||m.id==null)continue;
+  const id=String(m.id),o=ouverts.has(id);
+  card.dataset.id=id;card.dataset.dom=dom;card.dataset.ext=ext;
+  const haut=card.querySelector(".top span:last-child");
+  if(haut&&(m.minute!=null&&m.minute!==""||m.etat==="HT"))haut.innerHTML=chrono(m.etat==="HT"?"HT":String(m.minute).replace(/['’]/g,""));
+  if(!card.querySelector("[data-ouvrir]"))card.insertAdjacentHTML("beforeend",`<button type="button" class="voir-plus" data-ouvrir>${o?"Masquer":BOUTON}</button><div class="detail-live"${o?"":" hidden"}>${details[id]||""}</div>`);
+ }
 }
+document.getElementById("live").addEventListener("click",e=>{const b=e.target.closest("[data-ouvrir]");if(b)ouvrirDetail(b)});
+async function chargerDetail(card){
+ const id=card.dataset.id,dom=card.dataset.dom,ext=card.dataset.ext;
+ try{
+  const r=await fetch("/api/direct-detail?id="+encodeURIComponent(id)),d=await r.json();
+  if(!r.ok)throw 0;
+  const icone={but:"⚽",jaune:"🟨",rouge:"🟥"};
+  const lignes=(d.faits||[]).slice().sort((a,b)=>parseInt(a.minute)-parseInt(b.minute)).map(f=>`<li><b>${t(f.minute||"?")}’</b> ${icone[f.genre]} ${t(f.joueur||"Joueur inconnu")}${f.note?" ("+t(f.note)+")":""} <small>${t(f.equipe||(f.cote==="home"?dom:f.cote==="away"?ext:""))}</small></li>`).join("");
+  details[id]=(lignes?`<ul class="faits">${lignes}</ul>`:'<p class="mini">Aucun but ni carton signalé pour l’instant.</p>')+(d.lineups&&d.lineups.length?terrainHTML(d.lineups,d.ballon):"");
+ }catch(e){details[id]='<p class="mini">Détail indisponible pour ce match.</p>'}
+ const box=[...document.querySelectorAll("#direct article")].find(a=>a.dataset.id===id)?.querySelector(".detail-live");
+ if(box)box.innerHTML=details[id];
+}
+function ouvrirDetail(btn){
+ const card=btn.closest("article"),id=card.dataset.id,box=card.querySelector(".detail-live");
+ if(!box)return;
+ if(ouverts.has(id)){ouverts.delete(id);box.hidden=true;btn.textContent=BOUTON;return}
+ ouverts.add(id);box.hidden=false;btn.textContent="Masquer";
+ if(!details[id])box.innerHTML='<p class="mini">Chargement…</p>';
+ chargerDetail(card);
+}
+setInterval(()=>{if(location.hash==="#direct")for(const a of document.querySelectorAll("#direct article"))if(ouverts.has(a.dataset.id))chargerDetail(a)},180000);
 zone.addEventListener("click",e=>{const b=e.target.closest("[data-ouvrir]");if(b)ouvrirDetail(b)});
 async function charger(){
  if(location.hash!=="#direct")return;
@@ -1011,11 +1021,16 @@ async function charger(){
   d.prochains=window.dedupeMatchs?window.dedupeMatchs(d.prochains||[]):(d.prochains||[]);
   const principal=document.querySelector("#live article");
   main.classList.toggle("autrelive",d.matches.length>0);
+  // Grands championnats : on garde leurs cartes d'origine (favoris, pronostic) et on y ajoute minute et bouton.
+  // Ils ne sont listés ci-dessous que si le bloc d'origine est vide.
+  const origine=document.querySelectorAll("#live article");
+  completer(d.matches.filter(m=>m.main));
+  if(origine.length)d.matches=d.matches.filter(m=>!m.main);
   let html="";
   if(d.matches.length){
    const g=new Map();
    for(const m of d.matches){const k=m.ligue+(m.pays?" · "+m.pays:"");g.has(k)||g.set(k,[]);g.get(k).push(m)}
-   html=[...g].map(([k,l])=>`<h3 class="champ">${t(k)} <small>${l.length}</small></h3>${l.map(m=>carte(m,true)).join("")}`).join("")+'<p class="mini">Scores et minutes actualisés régulièrement. Ouvrez « Voir plus » pour buteurs et schéma de terrain.</p>';
+   html=[...g].map(([k,l])=>`<h3 class="champ">${t(k)} <small>${l.length}</small></h3>${l.map(m=>carte(m,true)).join("")}`).join("")+'<p class="mini">Minutes et scores peuvent avoir quelques minutes de retard. Appuyez sur « Buteurs et cartons » sous un match.</p>';
   }else if(!principal&&d.prochains&&d.prochains.length){
    const p=new Map();
    for(const m of d.prochains){const k=m.ligue+(m.pays?" · "+m.pays:"");p.has(k)||p.set(k,[]);p.get(k).push(m)}
@@ -1889,4 +1904,5 @@ addEventListener("hashchange",()=>setTimeout(maj,50));
 setTimeout(maj,600);setInterval(maj,300000);
 })();
 </script>
+<style>.voir{width:100%;margin-top:10px}.faits{list-style:none;margin:10px 0 0;padding:0}.faits li{padding:6px 0;border-bottom:1px solid var(--line)}.faits small{color:var(--muted)}</style>
 </body></html>

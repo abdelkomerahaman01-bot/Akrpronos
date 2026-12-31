@@ -664,12 +664,14 @@ async function direct(env) {
     const data = await relais(
       async () => {
         // « ?direct=1 » : cache séparé de 10 minutes, pour ménager le quota
-        const jour = await sportApi(env, `/fixtures/date/${jourDouala(0)}?direct=1`, 600);
-        return jour.map(x => ({ ...footDeSportApi(x), minute: x.minute }));
+        const jour = await sportApi(env, `/fixtures/date/${jourDouala(0)}?direct=1`, 300);
+        return jour.map(x => ({ ...footDeSportApi(x), minute: x.minute, id: "s" + x.id }));
       },
-      async () => (await apiSports(env, "foot", 0)).map(x => ({ ...deApiSports(x, "foot"), minute: x.fixture.status.elapsed }))
+      async () => (await apiSports(env, "foot", 0)).map(x => ({ ...deApiSports(x, "foot"), minute: x.fixture.status.elapsed, id: "a" + x.fixture.id }))
     );
-    let matches = data.filter(m => enCours(m.etat) && !estPrincipal(m.pays, m.ligue)).slice(0, 100);
+    // Les grands championnats sont inclus : eux aussi ont les buteurs et les cartons
+    let matches = data.filter(m => enCours(m.etat)).map(m => estPrincipal(m.pays, m.ligue) ? { ...m, main: true } : m)
+      .sort((a, b) => (b.main ? 1 : 0) - (a.main ? 1 : 0)).slice(0, 100);
     let prochains = data.filter(m => m.etat === "NS" && new Date(m.debut) > Date.now())
       .sort((a, b) => String(a.debut).localeCompare(String(b.debut))).slice(0, 30);
     matches = dedupeMatchs(matches);
@@ -681,10 +683,34 @@ async function direct(env) {
   }
 }
 
+// Buteurs et cartons : demandés seulement quand un visiteur ouvre un match (gardés 3 minutes)
+const genre = (type, detail) => /own.?goal|^goal|penalty.?goal|^penalty$/i.test(type) ? "but"
+  : /red|second.?yellow/i.test(type + " " + detail) ? "rouge" : /yellow/i.test(type + " " + detail) ? "jaune" : null;
+let appelsDetail = { jour: "", n: 0 };
+async function detailSportApi(env, id) {
+  const chemin = `/fixtures/${id}/events`;
+  if (!(memoire[chemin] && Date.now() < memoire[chemin].fin)) {
+    const jour = jourDouala(0);
+    if (appelsDetail.jour !== jour) appelsDetail = { jour, n: 0 };
+    if (++appelsDetail.n > 200) throw new Error("limite du jour"); // ménage le quota des matchs
+  }
+  const liste = await sportApi(env, chemin, 180);
+  return liste.map(e => {
+    const info = String(e.extra_info || ""), type = String(e.event_type || "");
+    return { genre: genre(type, info), minute: String(e.minute ?? "").replace(/['’]/g, ""), cote: e.team_side, joueur: e.player_name,
+      note: /own/i.test(type + info) ? "csc" : /penalty/i.test(type + info) && !/miss/i.test(type + info) ? "pén." : "" };
+  }).filter(e => e.genre);
+}
+
 // Détail live : buteurs (events) + compos (lineups) pour schéma de terrain
 async function directDetail(url, env) {
-  const id = url.searchParams.get("id");
-  if (!/^\d{1,10}$/.test(id || "")) return Response.json({ erreur: "id invalide" }, { status: 400 });
+  let id = url.searchParams.get("id") || "";
+  if (/^s\d{1,10}$/.test(id)) {
+    try { return Response.json({ faits: await detailSportApi(env, id.slice(1)) }); }
+    catch (e) { return Response.json({ erreur: "détail indisponible" }, { status: 502 }); }
+  }
+  id = id.replace(/^a/, "");
+  if (!/^\d{1,10}$/.test(id)) return Response.json({ erreur: "id invalide" }, { status: 400 });
   const gardeCle = "detail:" + id, garde = memoire[gardeCle];
   if (garde && Date.now() < garde.fin) return Response.json(garde.data);
   try {
@@ -746,7 +772,9 @@ async function directDetail(url, env) {
       const chezDom = home && last.team === home;
       ballon = { x: chezDom ? 75 : 25, y: 50 };
     }
-    const data = { id, minute, sd, se, events, lineups, ballon };
+    const faits = events.map(e => ({ genre: /goal/i.test(e.type) && !/missed/i.test(e.detail || "") ? "but" : /card/i.test(e.type) ? (/red|second/i.test(e.detail || "") ? "rouge" : "jaune") : null,
+      minute: e.minute, equipe: e.team, joueur: e.player, note: /own/i.test(e.detail || "") ? "csc" : /penalty/i.test(e.detail || "") ? "pén." : "" })).filter(e => e.genre);
+    const data = { id, minute, sd, se, faits, events, lineups, ballon };
     memoire[gardeCle] = { data, fin: Date.now() + 120000 };
     return Response.json(data);
   } catch (e) {
