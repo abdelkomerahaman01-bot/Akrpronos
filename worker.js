@@ -1127,7 +1127,10 @@ export default {
       const texte = await env.BASE.get("carnet", { cacheTtl: 60 });
       return new Response(texte || '{"carnet":{},"maj":{}}', { headers: { "content-type": "application/json" } });
     }
-    if (chemin === "/manifest.json") {
+    if (chemin === "/manifest.json" || chemin === "/app.webmanifest") {
+      // Logo choisi par l'utilisateur dans les paramètres
+      const choix = new URL(request.url).searchParams.get("logo");
+      const logo = ["noir", "vert", "rouge"].includes(choix) ? "-" + choix : "";
       return new Response(JSON.stringify({
         name: "AKRPRONOS",
         short_name: "AKRPRONOS",
@@ -1139,8 +1142,8 @@ export default {
         theme_color: "#19d3ae",
         lang: "fr",
         icons: [
-          { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
-          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }
+          { src: "/icon" + logo + "-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable" },
+          { src: "/icon" + logo + "-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable" }
         ]
       }), { headers: { "content-type": "application/manifest+json; charset=utf-8", "cache-control": "public, max-age=3600" } });
     }

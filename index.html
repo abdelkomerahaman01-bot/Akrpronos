@@ -83,6 +83,18 @@ details summary.card{margin-bottom:10px}
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#13213a">
 <link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<script>
+/* Logo choisi : icône de l'onglet et de l'application installée */
+function logoApp(choix){
+ const c=["noir","vert","rouge"].includes(choix)?choix:"",src="/icon"+(c?"-"+c:"")+"-192.png";
+ document.querySelector('link[rel=manifest]').href=c?"/app.webmanifest?logo="+c:"/manifest.json";
+ document.querySelectorAll('link[rel=apple-touch-icon],link[rel=icon]').forEach(l=>l.href=src);
+ const img=document.getElementById("logo-img");if(img)img.src=src;
+ document.querySelectorAll("[data-logo]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.logo===(c||"bleu"))));
+}
+try{logoApp(localStorage.getItem("logo_app"))}catch(e){}
+</script>
 <style>
 #burger,#menu{display:none!important}
 body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
@@ -207,7 +219,7 @@ window.akrLogoFallback=function(img){
 <script>window.LOC="fr-FR";try{if(localStorage.getItem("langue")==="en"){window.LOC="en-GB";document.documentElement.lang="en"}}catch(e){}
 try{let x=localStorage.getItem("theme");if(!localStorage.getItem("prestige1")){localStorage.setItem("prestige1","1");if(!x||x==="marine"){x="prestige";localStorage.setItem("theme",x)}}if(x)document.documentElement.dataset.theme=x}catch(e){}</script>
 <header><div class="wrap">
-<div class="bar"><div class="logo orbite"><b>AKR</b>PRONOS<span class="ox" aria-hidden="true"><span class="oy">⚽</span></span></div>
+<div class="bar"><img id="logo-img" src="/icon-192.png" width="30" height="30" alt="" style="border-radius:8px;flex:none"><div class="logo orbite" style="margin-right:auto"><b>AKR</b>PRONOS<span class="ox" aria-hidden="true"><span class="oy">⚽</span></span></div>
 <button id="code" aria-label="Copier le code promo 1xBet 1AKR">Code promo 1xBet
 1AKR ⧉</button>
 <button id="ouvre-param" type="button" aria-label="Paramètres">⚙️</button>
@@ -1070,6 +1082,8 @@ addEventListener("hashchange",charger);charger();setInterval(charger,30000);
 <h3>🌍 Langue / Language</h3><div class="onglets"><button type="button" data-lang="fr">🇫🇷 Français</button><button type="button" data-lang="en">🇬🇧 English</button></div>
 <label for="p-langue">Autres langues</label><select id="p-langue"><option value="">🌐 Autres langues…</option><option value="es" translate="no">Español</option><option value="pt" translate="no">Português</option><option value="de" translate="no">Deutsch</option><option value="it" translate="no">Italiano</option><option value="nl" translate="no">Nederlands</option><option value="ar" translate="no">العربية</option><option value="zh-CN" translate="no">中文 (简体)</option><option value="zh-TW" translate="no">中文 (繁體)</option><option value="hi" translate="no">हिन्दी</option><option value="bn" translate="no">বাংলা</option><option value="ur" translate="no">اردو</option><option value="fa" translate="no">فارسی</option><option value="ru" translate="no">Русский</option><option value="uk" translate="no">Українська</option><option value="pl" translate="no">Polski</option><option value="ro" translate="no">Română</option><option value="el" translate="no">Ελληνικά</option><option value="tr" translate="no">Türkçe</option><option value="sv" translate="no">Svenska</option><option value="no" translate="no">Norsk</option><option value="da" translate="no">Dansk</option><option value="fi" translate="no">Suomi</option><option value="cs" translate="no">Čeština</option><option value="hu" translate="no">Magyar</option><option value="he" translate="no">עברית</option><option value="ja" translate="no">日本語</option><option value="ko" translate="no">한국어</option><option value="vi" translate="no">Tiếng Việt</option><option value="th" translate="no">ไทย</option><option value="id" translate="no">Bahasa Indonesia</option><option value="ms" translate="no">Bahasa Melayu</option><option value="tl" translate="no">Filipino</option><option value="sw" translate="no">Kiswahili</option><option value="ha" translate="no">Hausa</option><option value="yo" translate="no">Yorùbá</option><option value="ig" translate="no">Igbo</option><option value="am" translate="no">አማርኛ</option><option value="so" translate="no">Soomaali</option><option value="zu" translate="no">isiZulu</option><option value="af" translate="no">Afrikaans</option><option value="ln" translate="no">Lingála</option><option value="ff" translate="no">Fulfulde</option><option value="wo" translate="no">Wolof</option><option value="mg" translate="no">Malagasy</option><option value="rw" translate="no">Kinyarwanda</option><option value="ta" translate="no">தமிழ்</option><option value="te" translate="no">తెలుగు</option><option value="ne" translate="no">नेपाली</option><option value="my" translate="no">မြန်မာ</option><option value="km" translate="no">ខ្មែរ</option></select>
 <p class="mini">Traduction automatique par Google : elle peut contenir des erreurs. Pour vous connecter à votre compte, revenez sur le site normal.</p>
+<h3>🖼️ Logo</h3><div class="logos-choix"><button type="button" data-logo="bleu"><img src="/icon-192.png" width="64" height="64" alt="" loading="lazy"><span>Bleu</span></button><button type="button" data-logo="noir"><img src="/icon-noir-192.png" width="64" height="64" alt="" loading="lazy"><span>Noir et or</span></button><button type="button" data-logo="vert"><img src="/icon-vert-192.png" width="64" height="64" alt="" loading="lazy"><span>Vert</span></button><button type="button" data-logo="rouge"><img src="/icon-rouge-192.png" width="64" height="64" alt="" loading="lazy"><span>Rouge</span></button></div>
+<p class="mini">Choisissez votre logo. Si l’application est déjà installée, supprimez-la puis réinstallez-la pour changer son icône.</p>
 <h3>🎨 Thème</h3><div class="themes"><button type="button" data-choix="prestige"><i style="background:linear-gradient(135deg,#0a0f1d 50%,#e8c268 50%,#e8c268 75%,#ffe6a3 75%)"></i>Prestige (or)</button><button type="button" data-choix="marine"><i style="background:linear-gradient(135deg,#13213a 50%,#19d3ae 50%,#19d3ae 75%,#d4ff3f 75%)"></i>Nuit marine</button><button type="button" data-choix="or"><i style="background:linear-gradient(135deg,#0d0d0f 50%,#f5c542 50%,#f5c542 75%,#ffe08a 75%)"></i>Noir et or</button><button type="button" data-choix="stade"><i style="background:linear-gradient(135deg,#0b2118 50%,#3ddc84 50%,#3ddc84 75%,#eaff6b 75%)"></i>Vert stade</button><button type="button" data-choix="neon"><i style="background:linear-gradient(135deg,#1a1030 50%,#c77dff 50%,#c77dff 75%,#5ef2ff 75%)"></i>Violet néon</button><button type="button" data-choix="clair"><i style="background:linear-gradient(135deg,#f3f5f9 50%,#0b7a63 50%,#0b7a63 75%,#1d4ed8 75%)"></i>Clair</button></div>
 <h3>🔔 Notifications</h3>
 <p class="mini" id="n-etat">État : vérification…</p>
@@ -1087,7 +1101,7 @@ addEventListener("hashchange",charger);charger();setInterval(charger,30000);
 </div></div>
 <style>
 #ouvre-param{background:none;border:1px solid var(--line);padding:8px 10px;font-size:1.2rem;line-height:1}
-.bar{gap:6px}header .bar .logo{font-size:clamp(.95rem,4.6vw,1.5rem);letter-spacing:.06em;gap:6px}header #code{font-size:.66rem;line-height:1.35;padding:6px 8px}
+.bar{gap:6px}header .bar .logo{font-size:clamp(.95rem,4.6vw,1.5rem);letter-spacing:.06em;gap:6px}header #code{font-size:.66rem;line-height:1.35;padding:6px 8px}@media(max-width:430px){header .bar .logo{font-size:.95rem;letter-spacing:.02em}#ouvre-param{padding:7px}}
 #reglages{position:fixed;inset:0;z-index:60;background:#000b;overflow-y:auto;padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px))}
 #reglages .boite{max-width:480px;margin:auto;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:18px}
 #reglages .tete{display:flex;justify-content:space-between;align-items:center;font-size:1.2rem}
@@ -1096,6 +1110,7 @@ addEventListener("hashchange",charger);charger();setInterval(charger,30000);
 #reglages #p-garder{background:var(--teal);color:var(--ink);border:0;font-weight:800}
 .moi{display:flex;align-items:center;gap:12px;font-size:1.2rem}.moi span{font-size:2.2rem}
 .avatars{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}#reglages .avatars button{font-size:1.4rem;padding:6px 10px}
+.logos-choix{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#reglages .logos-choix button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 2px;font-size:.75rem;min-width:0;border:2px solid transparent}.logos-choix img{width:100%;max-width:64px;height:auto;border-radius:12px}#reglages .logos-choix button[aria-pressed=true]{border-color:var(--teal)}
 .themes{display:grid;gap:8px}#reglages .themes button{display:flex;align-items:center;gap:12px;text-align:left;padding:10px}
 .themes i{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);flex:none}
 #reglages [aria-pressed=true]{border:2px solid var(--teal);font-weight:800}
@@ -1197,6 +1212,7 @@ panneau.onclick=e=>{
  if(e.target===panneau)return montrer(false);
  const b=e.target.closest("button");if(!b)return;
  if(b.dataset.choix)theme(b.dataset.choix);
+ if(b.dataset.logo){try{localStorage.setItem("logo_app",b.dataset.logo)}catch(e){}logoApp(b.dataset.logo)}
  if(b.dataset.av){avatar=b.dataset.av;ecrire("avatar",avatar);profil()}
  if(b.id==="c-creer")entrer("creer");
  if(b.id==="c-sortir"){appel({action:"deconnexion",pseudo:lire("pseudo",""),jeton:lire("jeton","")}).catch(()=>{});oublier();info("Vous êtes déconnecté.")}
@@ -1208,6 +1224,7 @@ panneau.onclick=e=>{
  }
 };
 theme(lire("theme","marine"));profil();
+try{logoApp(localStorage.getItem("logo_app"))}catch(e){logoApp("")}
 $("ferme-param").addEventListener("click",sauver);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")sauver()});
 document.addEventListener("click",e=>{if(e.target.closest(".fav,[data-fav]"))setTimeout(sauver,500)});
@@ -1335,7 +1352,7 @@ const D={
 "Accueil":"Home","Direct":"Live","Pronos":"Picks","Favoris":"Favourites","Méthode":"Method",
 "⚙️ Paramètres":"⚙️ Settings","👤 Mon compte":"👤 My account","Invité":"Guest","Pseudo":"Username","Mot de passe (8 caractères pour un nouveau compte)":"Password (at least 6 characters)","J’ai 18 ans ou plus (pour créer un compte)":"I am 18 or older (to create an account)",
 "Se connecter":"Log in","🌐 Autres langues…":"🌐 Other languages…","Autres langues":"Other languages","Traduction automatique par Google : elle peut contenir des erreurs. Pour vous connecter à votre compte, revenez sur le site normal.":"Automatic translation by Google: it may contain mistakes. To log in to your account, return to the normal site.","Créer mon compte":"Create my account","Aucun e-mail demandé : un mot de passe oublié ne peut pas être récupéré. N’utilisez pas celui de votre compte 1xBet ou Mobile Money.":"No e-mail needed, so a forgotten password cannot be recovered. Do not reuse your 1xBet or Mobile Money password.",
-"Avatar, thème et favoris sont gardés dans votre compte.":"Your avatar, theme and favourites are saved in your account.","Se déconnecter":"Log out","Supprimer mon compte":"Delete my account","🎨 Thème":"🎨 Theme","Nuit marine":"Navy night","Prestige (or)":"Prestige (gold)","Noir et or":"Black and gold","Vert stade":"Stadium green","Violet néon":"Neon purple","Clair":"Light",
+"Avatar, thème et favoris sont gardés dans votre compte.":"Your avatar, theme and favourites are saved in your account.","Se déconnecter":"Log out","Supprimer mon compte":"Delete my account","🎨 Thème":"🎨 Theme","🖼️ Logo":"🖼️ Logo","Bleu":"Blue","Vert":"Green","Rouge":"Red","Choisissez votre logo. Si l’application est déjà installée, supprimez-la puis réinstallez-la pour changer son icône.":"Choose your logo. If the app is already installed, remove it and install it again to change its icon.","Nuit marine":"Navy night","Prestige (or)":"Prestige (gold)","Noir et or":"Black and gold","Vert stade":"Stadium green","Violet néon":"Neon purple","Clair":"Light",
 "Gagnés":"Won","Perdus":"Lost","En attente":"Pending","⏳ En attente":"⏳ Pending","Réussite":"Success","✅ Gagné":"✅ Won","❌ Perdu":"❌ Lost","Gagné":"Won","Perdu":"Lost",
 "🔄 Évaluer les pronostics":"🔄 Check predictions","Évaluation…":"Checking…","Total des 7 derniers jours":"Last 7 days total","Vos pronostics manuels":"Your manual predictions",
 "Seuls les pronostics enregistrés avant le match sont comptés : ceux de l’historique commun et ceux de ce téléphone.":"Only predictions saved before the match are counted: from the shared history and from this phone.",
