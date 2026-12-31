@@ -1090,9 +1090,10 @@ addEventListener("hashchange",charger);charger();setInterval(charger,30000);
 <label class="coche"><input type="checkbox" id="n-actif"> Activer les notifications</label>
 <label class="coche"><input type="checkbox" id="n-signaux" checked> Nouveaux signaux auto</label>
 <label class="coche"><input type="checkbox" id="n-coup" checked> Coup d’envoi (favoris)</label>
-<label class="coche"><input type="checkbox" id="n-resultats"> Résultats de vos pronostics</label>
+<label class="coche"><input type="checkbox" id="n-resultats"> Résultats des pronostics</label>
 <label class="coche"><input type="checkbox" id="n-direct"> Buts en direct (onglet ouvert)</label>
 <button type="button" id="n-test" style="width:100%;margin:8px 0 4px;padding:12px">Tester une notification</button>
+<p class="mini">Vous les recevez même quand le site est fermé, dès que le téléphone a internet (sauf les buts en direct).</p>
 <p class="mini">Les notifications respectent les réglages système. Sur iPhone, ajoutez d’abord l’app à l’écran d’accueil.</p>
 <h3>⬇ Application</h3>
 <p class="mini">Installez AKRPRONOS sur l’écran d’accueil pour l’ouvrir comme une app, hors navigateur.</p>
@@ -1352,7 +1353,7 @@ const D={
 "Accueil":"Home","Direct":"Live","Pronos":"Picks","Favoris":"Favourites","Méthode":"Method",
 "⚙️ Paramètres":"⚙️ Settings","👤 Mon compte":"👤 My account","Invité":"Guest","Pseudo":"Username","Mot de passe (8 caractères pour un nouveau compte)":"Password (at least 6 characters)","J’ai 18 ans ou plus (pour créer un compte)":"I am 18 or older (to create an account)",
 "Se connecter":"Log in","🌐 Autres langues…":"🌐 Other languages…","Autres langues":"Other languages","Traduction automatique par Google : elle peut contenir des erreurs. Pour vous connecter à votre compte, revenez sur le site normal.":"Automatic translation by Google: it may contain mistakes. To log in to your account, return to the normal site.","Créer mon compte":"Create my account","Aucun e-mail demandé : un mot de passe oublié ne peut pas être récupéré. N’utilisez pas celui de votre compte 1xBet ou Mobile Money.":"No e-mail needed, so a forgotten password cannot be recovered. Do not reuse your 1xBet or Mobile Money password.",
-"Avatar, thème et favoris sont gardés dans votre compte.":"Your avatar, theme and favourites are saved in your account.","Se déconnecter":"Log out","Supprimer mon compte":"Delete my account","🎨 Thème":"🎨 Theme","🖼️ Logo":"🖼️ Logo","Bleu":"Blue","Vert":"Green","Rouge":"Red","Choisissez votre logo. Si l’application est déjà installée, supprimez-la puis réinstallez-la pour changer son icône.":"Choose your logo. If the app is already installed, remove it and install it again to change its icon.","Nuit marine":"Navy night","Prestige (or)":"Prestige (gold)","Noir et or":"Black and gold","Vert stade":"Stadium green","Violet néon":"Neon purple","Clair":"Light",
+"Avatar, thème et favoris sont gardés dans votre compte.":"Your avatar, theme and favourites are saved in your account.","Se déconnecter":"Log out","Supprimer mon compte":"Delete my account","🎨 Thème":"🎨 Theme","Résultats des pronostics":"Prediction results","Vous les recevez même quand le site est fermé, dès que le téléphone a internet (sauf les buts en direct).":"You receive them even when the site is closed, as soon as your phone is online (except live goals).","🖼️ Logo":"🖼️ Logo","Bleu":"Blue","Vert":"Green","Rouge":"Red","Choisissez votre logo. Si l’application est déjà installée, supprimez-la puis réinstallez-la pour changer son icône.":"Choose your logo. If the app is already installed, remove it and install it again to change its icon.","Nuit marine":"Navy night","Prestige (or)":"Prestige (gold)","Noir et or":"Black and gold","Vert stade":"Stadium green","Violet néon":"Neon purple","Clair":"Light",
 "Gagnés":"Won","Perdus":"Lost","En attente":"Pending","⏳ En attente":"⏳ Pending","Réussite":"Success","✅ Gagné":"✅ Won","❌ Perdu":"❌ Lost","Gagné":"Won","Perdu":"Lost",
 "🔄 Évaluer les pronostics":"🔄 Check predictions","Évaluation…":"Checking…","Total des 7 derniers jours":"Last 7 days total","Vos pronostics manuels":"Your manual predictions",
 "Seuls les pronostics enregistrés avant le match sont comptés : ceux de l’historique commun et ceux de ce téléphone.":"Only predictions saved before the match are counted: from the shared history and from this phone.",
@@ -1488,11 +1489,13 @@ new MutationObserver(()=>{document.querySelectorAll(".chercher[data-filtre]").fo
 (()=>{
 /* Notifications professionnelles AKRPRONOS */
 const KEY="akr-notif";
-const def={actif:false,signaux:true,coup:true,resultats:false,direct:false};
+const def={actif:false,signaux:true,coup:true,resultats:true,direct:false};
 const lire=()=>{try{return{...def,...JSON.parse(localStorage.getItem(KEY)||"{}")}}catch(e){return{...def}}};
 const sauver=o=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}};
-const vus=()=>{try{return JSON.parse(sessionStorage.getItem("akr-notif-vus")||"{}")}catch(e){return{}}};
-const marquer=id=>{const v=vus();v[id]=1;try{sessionStorage.setItem("akr-notif-vus",JSON.stringify(v))}catch(e){}};
+// Mémoire durable : une notification déjà reçue ne revient pas à la prochaine visite
+const vus=()=>{try{return JSON.parse(localStorage.getItem("akr-notif-vus")||"{}")}catch(e){return{}}};
+const garder=v=>{try{localStorage.setItem("akr-notif-vus",JSON.stringify(Object.fromEntries(Object.entries(v).slice(-600))))}catch(e){}};
+const marquer=id=>{const v=vus();v[id]=1;garder(v)};
 const deja=id=>!!vus()[id];
 
 let reg=null;
@@ -1556,11 +1559,38 @@ async function activer(on){
   }
  }else o.actif=false;
  sauver(o);majUI();
+ await synchroPush();
+}
+
+// --- Abonnement aux notifications envoyées par le serveur (site fermé) ---
+const parServeur=()=>{try{return localStorage.getItem("akr-push")==="1"}catch(e){return false}};
+const noter=v=>{try{localStorage.setItem("akr-push",v)}catch(e){}};
+const poster=(u,d)=>fetch(u,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(d)});
+let abonnement=null;
+async function synchroPush(){
+ try{
+  if(!reg)await ensureSW();
+  if(!reg||!reg.pushManager)return null;
+  const o=lire();
+  let s=await reg.pushManager.getSubscription();
+  if(!o.actif||perm()!=="granted"){
+   if(s){await poster("/api/push/retirer",{endpoint:s.endpoint});await s.unsubscribe()}
+   noter("0");return abonnement=null;
+  }
+  if(!s){
+   const {cle}=await (await fetch("/api/push/cle")).json();
+   const brut=atob(cle.replace(/-/g,"+").replace(/_/g,"/"));
+   s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(brut,c=>c.charCodeAt(0))});
+  }
+  const r=await poster("/api/push/abonner",{endpoint:s.endpoint,p:(o.signaux?"s":"")+(o.resultats?"r":"")+(o.coup?"c":"")});
+  noter(r.ok?"1":"0");
+  return abonnement=r.ok?s:null;
+ }catch(e){noter("0");return null}
 }
 
 // --- Détection d'événements ---
 async function scanSignaux(){
- const o=lire();if(!o.actif||!o.signaux)return;
+ const o=lire();if(!o.actif||!o.signaux||parServeur())return;
  try{
   const r=await fetch("/api/analyse");if(!r.ok)return;
   const {pronos}=await r.json();
@@ -1619,13 +1649,13 @@ async function scanDirect(){
    }
    marquer(prevKey);
    // store score snapshot
-   const v=vus();v[prevKey]=m.sd+"-"+m.se;try{sessionStorage.setItem("akr-notif-vus",JSON.stringify(v))}catch(e){}
+   const v=vus();v[prevKey]=m.sd+"-"+m.se;garder(v);
   }
  }catch(e){}
 }
 
 function scanResultats(){
- const o=lire();if(!o.actif||!o.resultats)return;
+ const o=lire();if(!o.actif||!o.resultats||parServeur())return;
  let carnet={};
  try{carnet=JSON.parse(localStorage.getItem("carnet")||"{}")}catch(e){}
  for(const [k,x] of Object.entries(carnet)){
@@ -1665,7 +1695,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
    o.coup=!!document.getElementById("n-coup")?.checked;
    o.resultats=!!document.getElementById("n-resultats")?.checked;
    o.direct=!!document.getElementById("n-direct")?.checked;
-   sauver(o);
+   sauver(o);synchroPush();
   });
  });
  const test=document.getElementById("n-test");
@@ -1673,8 +1703,11 @@ document.addEventListener("DOMContentLoaded",async()=>{
   await ensureSW();
   if(perm()!=="granted")await demander();
   const o=lire();o.actif=perm()==="granted";sauver(o);majUI();
+  const s=await synchroPush();
+  if(s){try{const r=await (await poster("/api/push/test",{endpoint:s.endpoint})).json();if(r.ok)return}catch(e){}}
   envoyer("AKRPRONOS",{body:"Les notifications fonctionnent correctement.",tag:"akr-test"});
  };
+ synchroPush();
  setInterval(boucle,90000);
  setTimeout(boucle,8000);
 });

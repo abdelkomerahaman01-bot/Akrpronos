@@ -791,6 +791,123 @@ const appeler = async handler => {
   return ok === 200 ? data : null;
 };
 
+// ---------- Notifications envoyées même quand le site est fermé (Web Push) ----------
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const b64t = o => b64u(new TextEncoder().encode(JSON.stringify(o)));
+const SERVICES_PUSH = /^https:\/\/(fcm\.googleapis\.com|[\w.-]+\.push\.services\.mozilla\.com|web\.push\.apple\.com|[\w.-]+\.notify\.windows\.com)\//;
+
+// Les clés sont créées automatiquement la première fois : rien à configurer
+async function clesPush(env) {
+  const garde = await env.BASE.get("push:cles", "json");
+  if (garde) return garde;
+  const paire = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const cles = { publique: b64u(await crypto.subtle.exportKey("raw", paire.publicKey)), privee: await crypto.subtle.exportKey("jwk", paire.privateKey) };
+  await env.BASE.put("push:cles", JSON.stringify(cles));
+  return cles;
+}
+
+async function reveiller(cles, endpoint) {
+  const cle = await crypto.subtle.importKey("jwk", cles.privee, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const corps = b64t({ typ: "JWT", alg: "ES256" }) + "." + b64t({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: "https://akrpronos.akrpronos237.workers.dev" });
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, cle, new TextEncoder().encode(corps));
+  const r = await fetch(endpoint, { method: "POST", headers: { Authorization: "vapid t=" + corps + "." + b64u(sig) + ", k=" + cles.publique, TTL: "43200", Urgency: "high" } });
+  return r.status;
+}
+
+const essaisPush = new Map();
+async function push(request, env, chemin) {
+  if (!env.BASE) return rep({ erreur: "base absente" }, 502);
+  if (chemin === "/api/push/cle") return rep({ cle: (await clesPush(env)).publique });
+  if (request.method !== "POST") return rep({ erreur: "méthode" }, 405);
+  const d = await request.json().catch(() => null);
+  const endpoint = String(d?.endpoint || "");
+  if (endpoint.length > 600 || !SERVICES_PUSH.test(endpoint)) return rep({ erreur: "adresse refusée" }, 400);
+  const id = await sha(endpoint), nom = "push:s:" + id;
+  const { value, metadata } = await env.BASE.getWithMetadata(nom);
+
+  if (chemin === "/api/push/dernier") {
+    if (!value) return rep({});
+    const test = await env.BASE.get("push:test:" + id, "json");
+    if (test) return rep(test);
+    const msgs = (await env.BASE.get("push:msgs", "json")) || [];
+    const miens = msgs.filter(m => String(metadata?.p || "").includes(m.type));
+    if (!miens.length) return rep({});
+    // Plusieurs événements au même moment : une seule notification qui les résume
+    const lot = miens.filter(m => m.t === miens[0].t);
+    if (lot.length === 1) return rep(lot[0]);
+    return rep({ id: "lot" + lot[0].t, titre: "AKRPRONOS : " + lot.length + " alertes", corps: lot.map(m => m.titre).join("\n"), url: "/" });
+  }
+
+  const ip = request.headers.get("cf-connecting-ip") || "?";
+  const x = essaisPush.get(ip);
+  if (x && Date.now() < x.fin && x.n >= 20) return rep({ erreur: "trop de demandes" }, 429);
+  if (essaisPush.size > 5000) essaisPush.clear();
+  essaisPush.set(ip, x && Date.now() < x.fin ? { n: x.n + 1, fin: x.fin } : { n: 1, fin: Date.now() + 3600000 });
+
+  if (chemin === "/api/push/abonner") {
+    const p = String(d.p || "").replace(/[^src]/g, "").slice(0, 3);
+    if (!value || metadata?.p !== p) await env.BASE.put(nom, "1", { metadata: { e: endpoint, p } });
+    return rep({ ok: true });
+  }
+  if (chemin === "/api/push/retirer") {
+    if (value) await env.BASE.delete(nom);
+    return rep({ ok: true });
+  }
+  if (chemin === "/api/push/test") {
+    if (!value) return rep({ erreur: "non abonné" }, 404);
+    await env.BASE.put("push:test:" + id, JSON.stringify({ id: "test" + Date.now(), titre: "AKRPRONOS", corps: "Notification reçue ✅ Vos alertes fonctionnent.", url: "/" }), { expirationTtl: 90 });
+    const statut = await reveiller(await clesPush(env), endpoint);
+    return rep({ ok: statut < 300, statut });
+  }
+  return rep({ erreur: "inconnu" }, 404);
+}
+
+// Repère les événements d'un passage : nouveaux pronostics, résultats, coups d'envoi
+async function annoncer(env, avant, apres, quand) {
+  const nouveaux = [], finis = [], bientot = [];
+  for (const [k, x] of Object.entries(apres)) {
+    const debut = new Date(x.debut).getTime();
+    if (!avant[k] && !x.score && debut > quand) nouveaux.push(x);
+    if (x.score && !avant[k]?.score && quand - debut < 36 * 3600000) finis.push(x);
+    if (!x.score && debut - quand >= 5 * 60000 && debut - quand < 15 * 60000) bientot.push(x);
+  }
+  const match = x => x.dom + " - " + x.ext;
+  const liste = t => t.slice(0, 3).map(match).join(", ") + (t.length > 3 ? "…" : "");
+  const gagne = x => {
+    const [h, a] = x.score;
+    return ({ "1": h > a, "N": h === a, "2": a > h, "+1.5": h + a > 1, "+2.5": h + a > 2 })[x.pari];
+  };
+  const msgs = [];
+  const ajouter = (type, titre, corps, url) => msgs.push({ id: type + quand, type, titre, corps, url, t: quand });
+  if (nouveaux.length) ajouter("s", nouveaux.length > 1 ? "🔥 " + nouveaux.length + " nouveaux pronostics" : "🔥 Nouveau pronostic", liste(nouveaux), "/#pronos");
+  const juges = finis.filter(x => gagne(x) !== undefined);
+  if (juges.length) {
+    const g = juges.filter(gagne).length;
+    ajouter("r", "📊 Résultats : " + g + " gagné(s), " + (juges.length - g) + " perdu(s)", juges.slice(0, 3).map(x => (gagne(x) ? "✅ " : "❌ ") + x.dom + " " + x.score[0] + "-" + x.score[1] + " " + x.ext).join(", "), "/#resultats");
+  }
+  if (bientot.length) ajouter("c", "⏰ Coup d’envoi bientôt", liste(bientot), "/#pronos");
+  if (!msgs.length) return;
+  const anciens = (await env.BASE.get("push:msgs", "json")) || [];
+  await env.BASE.put("push:msgs", JSON.stringify([...msgs, ...anciens].slice(0, 12)), { expirationTtl: 2 * 86400 });
+  // Un seul envoi par passage, même s'il y a plusieurs événements
+  await env.BASE.put("push:file", JSON.stringify([{ types: msgs.map(m => m.type).join("") }]), { expirationTtl: 86400 });
+}
+
+// Chaque minute : envoie par paquets de 40 (limite de l'offre gratuite)
+async function envoyerPush(env) {
+  const file = (await env.BASE.get("push:file", "json")) || [];
+  if (!file.length) return;
+  const travail = file[0];
+  const lot = await env.BASE.list({ prefix: "push:s:", limit: 40, cursor: travail.cursor });
+  const cles = await clesPush(env);
+  await Promise.all(lot.keys.filter(k => [...travail.types].some(t => String(k.metadata?.p || "").includes(t))).map(async k => {
+    const statut = await reveiller(cles, k.metadata.e).catch(() => 0);
+    if (statut === 404 || statut === 410) await env.BASE.delete(k.name);
+  }));
+  if (lot.list_complete) file.shift(); else travail.cursor = lot.cursor;
+  await env.BASE.put("push:file", JSON.stringify(file), { expirationTtl: 86400 });
+}
+
 // 4 tâches à tour de rôle (une toutes les 10 minutes) pour respecter les quotas
 async function mettreAJour(env, quand) {
   globalThis.process ??= { env: {} };
@@ -798,6 +915,7 @@ async function mettreAJour(env, quand) {
   const texte = await env.BASE.get("carnet");
   const base = texte ? JSON.parse(texte) : { carnet: {}, maj: {} };
   const carnet = base.carnet;
+  const avant = JSON.parse(JSON.stringify(carnet));
   const doublon = /^(premier league|(english )?championship|french ligue 1|italian serie a|(spanish )?la ?liga|german bundesliga|dutch eredivisie|portuguese primeira liga|brazilian serie a)$/i;
   for (const k in carnet) if (k.startsWith("a|") && !carnet[k].score && doublon.test(carnet[k].ligue)) delete carnet[k];
   // Règle d'honnêteté : un pronostic n'est écrit ou modifié qu'AVANT le coup d'envoi
@@ -851,6 +969,7 @@ async function mettreAJour(env, quand) {
   for (const k in carnet) if (new Date(carnet[k].debut) < limite) delete carnet[k];
   base.maj[["foot", "scores", "autres", "basket"][tache]] = new Date(quand).toISOString();
   await env.BASE.put("carnet", JSON.stringify(base));
+  return { avant, apres: carnet };
 }
 
 // ---------- Comptes (pseudo + mot de passe) ----------
@@ -1105,7 +1224,9 @@ async function classements(url, env) {
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
-      await mettreAJour(env, event.scheduledTime);
+      if (event.cron === "* * * * *") return envoyerPush(env);
+      const maj = await mettreAJour(env, event.scheduledTime);
+      if (maj) await annoncer(env, maj.avant, maj.apres, event.scheduledTime).catch(() => {});
       // Enregistre les scores de la veille, même sans visiteur (une fois par heure, un sport à la fois)
       const tour = Math.floor(event.scheduledTime / 600000);
       if (tour % 6 === 5) await scoresJour(env, Math.floor(tour / 6) % 2 ? "basket" : "foot", -1).catch(() => {});
@@ -1121,6 +1242,7 @@ export default {
     if (chemin === "/api/direct") return direct(env);
     if (chemin === "/api/direct-detail") return directDetail(url, env);
     if (chemin === "/api/compte") return compte(request, env);
+    if (chemin.startsWith("/api/push/")) return push(request, env, chemin);
     if (chemin === "/api/scores") return scores(url, env);
     if (chemin === "/api/historique") {
       if (!env.BASE) return Response.json({ erreur: "base absente" }, { status: 502 });
@@ -1174,14 +1296,22 @@ self.addEventListener("message",e=>{
   }
 });
 self.addEventListener("push",e=>{
-  let data={};
-  try{data=e.data?e.data.json():{}}catch(err){data={body:e.data&&e.data.text()}}
-  e.waitUntil(self.registration.showNotification(data.title||"AKRPRONOS",{
-    body:data.body||"Nouvelle alerte",
-    icon:data.icon||"/icon-192.png",
-    tag:data.tag||"akr-push",
-    data:{url:data.url||"/"}
-  }));
+  e.waitUntil((async()=>{
+    let m={};
+    try{
+      const s=await self.registration.pushManager.getSubscription();
+      const r=await fetch("/api/push/dernier",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({endpoint:s.endpoint})});
+      if(r.ok)m=await r.json();
+    }catch(err){}
+    await self.registration.showNotification(m.titre||"AKRPRONOS",{
+      body:m.corps||"Nouvelle alerte",
+      icon:"/icon-192.png",
+      badge:"/icon-192.png",
+      tag:"akr-"+(m.id||"push"),
+      vibrate:[120,60,120],
+      data:{url:m.url||"/"}
+    });
+  })());
 });`;
       return new Response(sw, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-cache", "Service-Worker-Allowed": "/" } });
     }
