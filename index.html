@@ -287,10 +287,14 @@ Réservé aux plus de 18 ans seulement.<br><b>Créé par <span style="color:#ff7
 </main>
 <script>
 (()=>{
-const TZ="Africa/Douala",jour=d=>new Intl.DateTimeFormat("en-CA",{timeZone:TZ}).format(new Date(d));
+const TZ="Africa/Douala",jour=(()=>{const f=new Intl.DateTimeFormat("en-CA",{timeZone:TZ}),m=new Map();return d=>{let v=m.get(d);if(v===undefined){v=f.format(new Date(d));if(m.size>3000)m.clear();m.set(d,v)}return v}})();
 let carnet={};
 try{carnet=JSON.parse(localStorage.getItem("carnet"))||{}}catch(e){}
-const sauver=()=>{
+let attente=0;
+const sauver=()=>{if(!attente)attente=setTimeout(ranger,400)};
+addEventListener("pagehide",()=>{if(attente)ranger()});
+const ranger=()=>{
+ clearTimeout(attente);attente=0;
  const limite=Date.now()-8*86400000;
  for(const k in carnet)if(new Date(carnet[k].debut)<limite)delete carnet[k];
  // Compresse les doublons (Blackburn / Blackburn Rovers…)
@@ -315,7 +319,9 @@ const sauver=()=>{
 };
 // Un pronostic n'est noté qu'AVANT le coup d'envoi
 // Noms d'équipes normalisés + dédup globale
-const normEquipe=s=>String(s||"").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase()
+const normCache=new Map();
+const normEquipe=s=>{let v=normCache.get(s);if(v===undefined){v=normCalc(s);if(normCache.size>3000)normCache.clear();normCache.set(s,v)}return v};
+const normCalc=s=>String(s||"").normalize("NFD").replace(/\p{M}/gu,"").toLowerCase()
  .replace(/\b(fc|cf|sc|afc|united|city|town|rovers|athletic|hotspur|wanderers|albion|club|de)\b/g,"")
  .replace(/[^a-z0-9]/g,"");
 const memeEquipe=(a,b)=>{const x=normEquipe(a),y=normEquipe(b);if(!x||!y)return false;return x===y||x.includes(y)||y.includes(x)};
@@ -528,7 +534,7 @@ sauver();
 const $=id=>document.getElementById(id);
 const TZ="Africa/Douala";
 const esc=t=>String(t??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
-const jour=d=>new Intl.DateTimeFormat("en-CA",{timeZone:TZ}).format(new Date(d));
+const jour=(()=>{const f=new Intl.DateTimeFormat("en-CA",{timeZone:TZ}),m=new Map();return d=>{let v=m.get(d);if(v===undefined){v=f.format(new Date(d));if(m.size>3000)m.clear();m.set(d,v)}return v}})();
 const heure=d=>new Date(d).toLocaleTimeString(window.LOC,{timeZone:TZ,hour:"2-digit",minute:"2-digit"});
 const LABEL={"1":"Victoire domicile","N":"Match nul","2":"Victoire extérieur","+1.5":"Plus de 1,5 but","+2.5":"Plus de 2,5 buts"};
 const gagne=(p,h,a)=>({"1":h>a,"N":h===a,"2":a>h,"+1.5":h+a>1,"+2.5":h+a>2})[p];
@@ -1955,4 +1961,10 @@ setTimeout(maj,600);setInterval(maj,300000);
 })();
 </script>
 <style>.voir{width:100%;margin-top:10px}.faits{list-style:none;margin:10px 0 0;padding:0}.faits li{padding:6px 0;border-bottom:1px solid var(--line)}.faits small{color:var(--muted)}</style>
+<style>
+/* Fluidité sur téléphone */
+main .card{content-visibility:auto;contain-intrinsic-size:auto 180px}
+main .card:nth-of-type(n+7){animation:none}
+@media(max-width:820px){:root[data-theme=prestige] body{background-attachment:scroll}:root[data-theme=prestige] header{backdrop-filter:none;background:#0a0f1df7}}
+</style>
 </body></html>
