@@ -2326,4 +2326,64 @@ $("admin-form").onsubmit=e=>{e.preventDefault();mdp=$("admin-mdp").value;charger
 :root[data-theme=clair] .bil div{background:#fff;box-shadow:0 6px 16px #10182814}
 :root[data-theme=clair] #bas{box-shadow:0 -8px 24px #10182814}
 </style>
+<!-- Paramètres : présentation en blocs -->
+<style>
+:root[data-theme] #reglages{padding:0;background:var(--bg)}
+:root[data-theme] #reglages .boite{max-width:520px;min-height:100%;border:0;border-radius:0;background:none;padding:0 14px calc(28px + env(safe-area-inset-bottom,0px))}
+:root[data-theme] #reglages .tete{position:sticky;top:0;z-index:2;margin:0 -14px 14px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 12px;background:var(--bg);border-bottom:1px solid var(--line);font-size:1.3rem;font-weight:800}
+:root[data-theme] #reglages #ferme-param{width:40px;height:40px;padding:0;border-radius:50%;background:var(--card)}
+:root[data-theme] #reglages .bloc{margin:0 0 14px;padding:16px;border-radius:20px;border:1px solid color-mix(in srgb,var(--fg) 10%,transparent);background:var(--card);box-shadow:0 10px 24px #0000002e}
+:root[data-theme] #reglages .bloc h3{display:flex;align-items:center;gap:12px;margin:0 0 14px;font-size:1.02rem;font-weight:800;letter-spacing:-.01em}
+:root[data-theme] #reglages .bloc h3 i{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;font-style:normal;font-size:1.15rem;background:linear-gradient(145deg,var(--a),var(--b));box-shadow:inset 0 1px 0 #ffffff40}
+:root[data-theme] #reglages .bloc>:last-child{margin-bottom:0}
+:root[data-theme] #reglages .mini{font-size:.76rem;line-height:1.5;color:var(--muted);margin:10px 0}
+:root[data-theme] #reglages label:not(.coche){display:block;font-size:.78rem;font-weight:700;color:var(--muted);margin-top:6px}
+:root[data-theme] #reglages :is(input:not([type=checkbox]),select){width:100%;padding:14px;border-radius:14px;background:var(--bg);border:1px solid var(--line);color:var(--fg);font-size:1rem}
+:root[data-theme] #reglages .bloc button{min-height:46px;border-radius:14px;font-weight:700}
+:root[data-theme] #reglages :is(#c-connexion,#c-creer,#c-sortir,#c-supprimer,#n-test,#p-install){width:100%;margin-top:8px}
+:root[data-theme] #reglages :is(#c-connexion,#p-install){background:linear-gradient(120deg,var(--teal),var(--lime),var(--teal));color:var(--ink);border:0;font-weight:800}
+:root[data-theme] #reglages #c-supprimer{color:var(--ko);border-color:color-mix(in srgb,var(--ko) 50%,transparent);background:none}
+/* interrupteurs */
+:root[data-theme] #reglages .coche{justify-content:space-between;gap:14px;min-height:50px;margin:0;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--fg) 8%,transparent);font-size:.9rem;font-weight:600;color:var(--fg)}
+:root[data-theme] #reglages .boite .coche input[type=checkbox]{appearance:none;-webkit-appearance:none;order:2;position:relative;width:48px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:color-mix(in srgb,var(--fg) 20%,transparent);cursor:pointer;transition:background .2s}
+:root[data-theme] #reglages .coche input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 5px #0006;transition:transform .2s}
+:root[data-theme] #reglages .boite .coche input[type=checkbox]:checked{background:var(--teal)}
+:root[data-theme] #reglages .coche input[type=checkbox]:checked::after{transform:translateX(20px)}
+/* thèmes, logos, avatars, langue */
+:root[data-theme] #reglages .themes{grid-template-columns:1fr 1fr}
+:root[data-theme] #reglages .themes button{flex-direction:column;justify-content:center;text-align:center;gap:8px;font-size:.8rem;background:var(--bg)}
+:root[data-theme] #reglages .themes i{width:42px;height:42px;box-shadow:0 4px 10px #0005}
+:root[data-theme] #reglages [aria-pressed=true]{border:2px solid var(--teal);box-shadow:0 0 0 3px color-mix(in srgb,var(--teal) 22%,transparent)}
+:root[data-theme] #reglages .avatars button{width:48px;height:48px;min-height:48px;padding:0;border-radius:50%}
+:root[data-theme] #reglages .moi{padding:10px 12px;border-radius:16px;background:var(--bg);margin:0 0 10px}
+:root[data-theme] #reglages .onglets{margin-bottom:10px}
+/* contact */
+:root[data-theme] #reglages .bloc .wa,:root[data-theme] #reglages .bloc .jeu-lien{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin:0 0 10px;min-height:50px;border-radius:14px}
+:root[data-theme] #reglages .bloc .wa svg{width:22px;height:22px;flex:none}
+</style>
+<script>
+(()=>{
+const boite=document.querySelector("#reglages .boite");if(!boite)return;
+const anglais=(window.LOC||"").startsWith("en");
+const styles={"👤":["#3b6fd8","#1d3570"],"🔔":["#d99a2b","#6e470a"],"🎨":["#8a4fd3","#3d1d6b"],"🖼":["#1f9d74","#0b4a37"],"🌍":["#2a93c9","#0d4565"],"⬇":["#5a6b8c","#28334a"],"💬":["#22a55c","#0d4f2b"]};
+const bloc=(titre)=>{
+ const b=document.createElement("div");b.className="bloc";
+ const h=titre,texte=h.textContent.trim(),icone=Object.keys(styles).find(k=>texte.startsWith(k));
+ if(icone){const[a,c]=styles[icone],i=document.createElement("i");i.textContent=icone==="🖼"?"🖼️":icone;i.style.cssText="--a:"+a+";--b:"+c;h.textContent=texte.slice(icone.length).replace(/^\uFE0F/,"").trim();h.prepend(i)}
+ b.appendChild(h);return b;
+};
+const blocs={};
+for(const h of [...boite.querySelectorAll(":scope>h3")]){
+ const cle=Object.keys(styles).find(k=>h.textContent.trim().startsWith(k))||h.textContent;
+ const suite=[];for(let n=h.nextElementSibling;n&&n.tagName!=="H3";n=n.nextElementSibling)suite.push(n);
+ const b=bloc(h);b.append(...suite);blocs[cle]=b;
+}
+const contact=[...boite.querySelectorAll(":scope>.wa,:scope>.jeu-lien")];
+const titre=document.createElement("h3");titre.textContent=anglais?"💬 Contact and help":"💬 Contact et aide";
+const c=bloc(titre);c.append(...contact);blocs["💬"]=c;
+// Ordre : compte et réglages d'abord, contact à la fin
+for(const k of ["👤","🔔","🎨","🖼","🌍","⬇","💬"])if(blocs[k]){boite.appendChild(blocs[k]);delete blocs[k]}
+boite.append(...Object.values(blocs));
+})();
+</script>
 </body></html>
