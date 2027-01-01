@@ -2061,4 +2061,78 @@ $("bot-form").onsubmit=e=>{e.preventDefault();demander(q.value)};
 document.querySelectorAll(".bot-idees button").forEach(b=>b.onclick=()=>demander(b.textContent));
 })();
 </script>
+<!-- Telegram, partage, visiteurs, jeu responsable -->
+<div id="jeu" role="dialog" aria-modal="true" aria-label="Jeu responsable et confidentialité" hidden><div class="jeu-boite">
+<div class="jeu-tete"><b>🛡️ Jeu responsable et confidentialité</b><button type="button" id="jeu-fermer" aria-label="Fermer">✕</button></div>
+<h3>🔞 Réservé aux 18 ans et plus</h3>
+<p>Les paris sont interdits aux mineurs.</p>
+<h3>⚠️ Aucun gain n’est garanti</h3>
+<p>Nos pronostics sont des estimations. Même un pronostic très probable peut perdre.</p>
+<h3>✅ Jouez avec prudence</h3>
+<ul><li>Ne misez que ce que vous pouvez perdre.</li><li>Fixez un montant et une durée avant de commencer.</li><li>N’essayez jamais de récupérer vos pertes en misant plus.</li><li>N’empruntez jamais pour parier.</li></ul>
+<h3>🆘 Quand s’arrêter</h3>
+<p>Si vous pariez pour rembourser des dettes, si vous le cachez à vos proches ou si vous n’arrivez plus à vous arrêter : arrêtez de parier et parlez-en à une personne de confiance ou à un professionnel de santé.</p>
+<h3>🔒 Vos données</h3>
+<ul><li><b>Compte :</b> pseudo, mot de passe chiffré, avatar, thème et favoris. Vous pouvez le supprimer dans les Paramètres.</li>
+<li><b>Sur votre téléphone :</b> langue, thème, favoris, logo et position du bot.</li>
+<li><b>Sécurité :</b> votre adresse internet (IP) sert à limiter les abus.</li>
+<li><b>Notifications :</b> si vous les activez, une adresse technique et vos choix sont gardés. Décochez-les pour les effacer.</li>
+<li><b>AKR Bot :</b> vos questions sont traitées par l’intelligence artificielle de Cloudflare. Le site ne les enregistre pas. N’y écrivez rien de personnel.</li>
+<li><b>Visiteurs :</b> le site compte seulement leur nombre.</li>
+<li><b>Autres langues :</b> la traduction passe par Google.</li></ul>
+<p>Une question ? <a href="https://t.me/Abdel_Akr" target="_blank" rel="noopener noreferrer">Écrivez-nous sur Telegram (@Abdel_Akr)</a>.</p>
+</div></div>
+<style>
+.wa.tg{background:#229ed9;color:#fff!important;animation:none}
+.jeu-lien{display:block;width:100%;margin:10px 0;padding:12px;background:none;border:1px solid var(--line);border-radius:10px;color:var(--fg);font-weight:700}
+#visiteurs{text-align:center;margin:10px 0;font-size:.9rem;color:var(--muted)}
+.partage{display:block;width:max-content;margin:10px 0 0 auto;padding:7px 14px;border-radius:20px;border:1px solid #25d366;color:var(--fg)!important;font-size:.8rem;font-weight:700;text-decoration:none}
+#jeu{position:fixed;inset:0;z-index:60;background:#000c;overflow-y:auto;padding:16px}
+#jeu[hidden]{display:none}
+.jeu-boite{max-width:520px;margin:auto;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:16px;padding:16px;font-size:.92rem;line-height:1.55;text-align:left}
+.jeu-boite h3{margin:16px 0 4px;font-size:1rem}.jeu-boite p,.jeu-boite ul{margin:4px 0}.jeu-boite ul{padding-left:20px}.jeu-boite a{color:var(--teal)}
+.jeu-tete{display:flex;justify-content:space-between;align-items:center;gap:8px}.jeu-tete button{background:none;border:0;color:var(--fg);font-size:1.3rem;padding:4px 10px}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),anglais=(window.LOC||"").startsWith("en");
+// Bouton Telegram : à côté de WhatsApp (bas de page et paramètres)
+const tg='<a class="wa tg" href="https://t.me/Abdel_Akr" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.9 4.1 18.700 19.400c-.2 1.1-.9 1.300-1.8.800l-4.900-3.600-2.400 2.300c-.3.3-.5.500-1 .500l.4-5 9.100-8.200c.4-.4-.1-.6-.6-.2L6.200 13.100 1.4 11.600c-1-.3-1.1-1 .2-1.5L20.500 2.8c.9-.3 1.6.2 1.4 1.300z"/></svg>'+(anglais?"Message me on Telegram":"M’écrire sur Telegram")+'</a>';
+const lien='<button type="button" class="jeu-lien">🛡️ '+(anglais?"Responsible gaming and privacy":"Jeu responsable et confidentialité")+'</button>';
+document.querySelectorAll("a.wa").forEach(a=>a.insertAdjacentHTML("afterend",tg+lien+(a.closest("footer")?'<p id="visiteurs"></p>':"")));
+document.addEventListener("click",e=>{if(e.target.closest(".jeu-lien")){$("jeu").hidden=false;$("jeu").scrollTop=0}});
+$("jeu-fermer").onclick=()=>$("jeu").hidden=true;
+$("jeu").addEventListener("click",e=>{if(e.target===$("jeu"))$("jeu").hidden=true});
+// Vrai compteur : un téléphone compte une seule fois
+(async()=>{
+ try{
+  let connu=false;try{connu=localStorage.getItem("visiteur")==="1"}catch(e){}
+  const r=await fetch("/api/visite",{method:connu?"GET":"POST"});if(!r.ok)return;
+  const d=await r.json();if(!d.n||!$("visiteurs"))return;
+  try{localStorage.setItem("visiteur","1")}catch(e){}
+  const date=new Date(d.depuis).toLocaleDateString(window.LOC,{timeZone:"Africa/Douala"});
+  $("visiteurs").textContent="👥 "+d.n.toLocaleString(window.LOC)+(anglais?(d.n>1?" visitors since ":" visitor since "):(d.n>1?" visiteurs depuis le ":" visiteur depuis le "))+date;
+ }catch(e){}
+})();
+// Bouton « Partager » sur chaque match qui a un pronostic
+const propre=n=>(n?.textContent||"").replace(/\s+/g," ").trim();
+function partager(){
+ for(const c of document.querySelectorAll("main article.card:not([data-partage])")){
+  let eq=[...c.querySelectorAll(".affiche>div>span:last-child")];
+  if(eq.length<2)eq=[...c.querySelectorAll(".duel>b")];
+  let prono=propre(c.querySelector(".pick b"))||propre(c.querySelector("p.pick"));
+  if(!prono){const m=propre(c.querySelector("p.mini"));if(/^(Pronostic|Prediction)/.test(m))prono=m.replace(/^[^:]*:\s*/,"")}
+  if(eq.length<2||!prono||prono==="—"||/pas de signal|no signal/i.test(prono))continue;
+  c.dataset.partage="1";
+  const texte="⚽ AKRPRONOS\n"+propre(eq[0])+" - "+propre(eq[1])+"\n"+(anglais?"Prediction: ":"Pronostic : ")+prono+"\n"+(anglais?"No win guaranteed. 18+":"Aucun gain garanti. 18+")+"\n"+location.origin+"/";
+  const a=document.createElement("a");a.className="partage";a.target="_blank";a.rel="noopener";
+  a.href="https://wa.me/?text="+encodeURIComponent(texte);a.textContent=anglais?"📤 Share":"📤 Partager";
+  c.appendChild(a);
+ }
+}
+let prevu=0;
+new MutationObserver(()=>{if(!prevu)prevu=setTimeout(()=>{prevu=0;partager()},300)}).observe(document.querySelector("main"),{childList:true,subtree:true});
+partager();
+})();
+</script>
 </body></html>

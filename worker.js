@@ -959,6 +959,24 @@ async function assistant(request, env) {
   return rep({ erreur: "AKR Bot se repose (limite gratuite du jour atteinte ou service indisponible). Réessayez plus tard." }, 503);
 }
 
+// ---------- Compteur de visiteurs (un appareil compte une seule fois, aucune donnée personnelle) ----------
+const vusVisite = new Set();
+async function visite(request, env) {
+  if (!env.BASE) return rep({ erreur: "base absente" }, 502);
+  const v = (await env.BASE.get("visites", "json")) || { n: 0, depuis: new Date().toISOString() };
+  if (request.method === "POST") {
+    const ip = request.headers.get("cf-connecting-ip") || "?";
+    const cle = ip + "|" + (request.headers.get("user-agent") || "").slice(0, 150);
+    if (!vusVisite.has(cle)) {
+      if (vusVisite.size > 5000) vusVisite.clear();
+      vusVisite.add(cle);
+      v.n += 1;
+      await env.BASE.put("visites", JSON.stringify(v)).catch(() => {});
+    }
+  }
+  return rep(v);
+}
+
 // 4 tâches à tour de rôle (une toutes les 10 minutes) pour respecter les quotas
 async function mettreAJour(env, quand) {
   globalThis.process ??= { env: {} };
@@ -1293,6 +1311,7 @@ export default {
     if (chemin === "/api/direct") return direct(env);
     if (chemin === "/api/direct-detail") return directDetail(url, env);
     if (chemin === "/api/compte") return compte(request, env);
+    if (chemin === "/api/visite") return visite(request, env);
     if (chemin === "/api/assistant") return assistant(request, env);
     if (chemin.startsWith("/api/push/")) return push(request, env, chemin);
     if (chemin === "/api/scores") return scores(url, env);
