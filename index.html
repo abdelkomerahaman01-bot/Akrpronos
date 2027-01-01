@@ -2298,5 +2298,32 @@ $("admin-form").onsubmit=e=>{e.preventDefault();mdp=$("admin-mdp").value;charger
 :root[data-theme] #bot-ouvrir::before,:root[data-theme] #bot-ouvrir::after{animation-duration:4s}
 :root[data-theme] #bot-ouvrir::after{display:none}
 :root[data-theme] footer{font-size:.78rem}
+/* --- Touche premium : relief, dégradés et lumière --- */
+:root[data-theme] body{background:radial-gradient(90% 420px at 100% 0,color-mix(in srgb,var(--teal) 16%,transparent),transparent 70%),radial-gradient(80% 380px at 0 260px,color-mix(in srgb,#4d7cff 14%,transparent),transparent 70%),var(--bg);background-attachment:scroll}
+:root[data-theme] header .bar .logo b{box-shadow:0 4px 14px color-mix(in srgb,var(--teal) 45%,transparent);border-radius:4px}
+/* accueil */
+:root[data-theme] .hero-top{margin-top:16px}
+:root[data-theme] h1{position:relative}
+:root[data-theme] h1 em{background:linear-gradient(100deg,var(--teal),var(--lime) 55%,var(--teal));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-bottom:.14em}
+:root[data-theme] .cta .main{background:linear-gradient(120deg,var(--teal),var(--lime) 55%,var(--teal));box-shadow:0 10px 26px color-mix(in srgb,var(--teal) 38%,transparent)}
+:root[data-theme] .cta a:not(.main){border:1px solid var(--line);border-radius:12px;padding:13px 18px;background:color-mix(in srgb,var(--card) 70%,transparent)}
+/* cartes de match */
+:root[data-theme] main .card{position:relative;overflow:hidden;border-radius:20px;padding:16px;margin-bottom:12px;border:1px solid color-mix(in srgb,var(--fg) 11%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--card) 88%,#6d8fe0) 0,var(--card) 45%,color-mix(in srgb,var(--card) 80%,var(--bg)) 100%);box-shadow:0 12px 28px #0000003d,inset 0 1px 0 #ffffff14}
+:root[data-theme] main .card::before{content:"";position:absolute;left:18px;right:18px;top:0;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--c,var(--teal)),transparent)}
+:root[data-theme] .affiche{margin-top:14px}
+:root[data-theme] .affiche img,:root[data-theme] .affiche div>:first-child:not(span:last-child){width:56px;height:56px;box-shadow:0 0 0 4px color-mix(in srgb,var(--fg) 9%,transparent),0 8px 18px #0006}
+:root[data-theme] .affiche img{padding:8px}
+:root[data-theme] .affiche>b{min-width:46px;padding:6px 10px;border-radius:12px;background:color-mix(in srgb,var(--bg) 70%,transparent);border:1px solid var(--line)}
+:root[data-theme] .rebours{display:block;width:max-content;max-width:100%;margin:14px auto 0;padding:5px 14px;border-radius:999px;background:color-mix(in srgb,var(--lime) 13%,transparent)}
+:root[data-theme] .rebours:empty{display:none}
+:root[data-theme] main .card .pick{border:1px solid color-mix(in srgb,var(--c,var(--teal)) 35%,transparent);background:color-mix(in srgb,var(--c,var(--teal)) 11%,transparent);border-radius:14px;padding:11px 14px;margin-top:14px;align-items:center}
+/* onglets, dates, compteurs, menu */
+:root[data-theme] main .onglets button[aria-pressed=true],:root[data-theme] :is(#jours,#ejours,.bjours) button[aria-pressed=true]{background:linear-gradient(120deg,var(--teal),var(--lime));border-color:transparent;box-shadow:0 6px 16px color-mix(in srgb,var(--teal) 35%,transparent)}
+:root[data-theme] .bil div{background:linear-gradient(170deg,color-mix(in srgb,var(--card) 85%,#6d8fe0),var(--card));box-shadow:0 8px 18px #00000030}
+:root[data-theme] .champ{padding:8px 12px;border-radius:14px;background:color-mix(in srgb,var(--card) 70%,transparent);border:1px solid var(--line)}
+:root[data-theme] #bas{border-top-color:color-mix(in srgb,var(--teal) 30%,var(--line));box-shadow:0 -10px 30px #0000004d;border-radius:18px 18px 0 0}
+:root[data-theme=clair] main .card{background:#fff;box-shadow:0 8px 24px #1018281a}
+:root[data-theme=clair] .bil div{background:#fff;box-shadow:0 6px 16px #10182814}
+:root[data-theme=clair] #bas{box-shadow:0 -8px 24px #10182814}
 </style>
 </body></html>
