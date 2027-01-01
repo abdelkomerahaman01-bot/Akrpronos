@@ -1378,6 +1378,9 @@ export default {
     if (chemin === "/api/direct") return direct(env);
     if (chemin === "/api/direct-detail") return directDetail(url, env);
     if (chemin === "/api/compte") return compte(request, env);
+    // Pour Google : autorisation d'exploration et plan du site
+    if (chemin === "/robots.txt") return new Response("User-agent: *\nAllow: /\nSitemap: https://akrpronos.akrpronos237.workers.dev/sitemap.xml\n", { headers: { "content-type": "text/plain; charset=utf-8" } });
+    if (chemin === "/sitemap.xml") return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://akrpronos.akrpronos237.workers.dev/</loc><changefreq>daily</changefreq></url></urlset>', { headers: { "content-type": "application/xml; charset=utf-8" } });
     if (chemin === "/api/admin") return admin(request, env);
     if (chemin === "/api/visite") return visite(request, env);
     if (chemin === "/api/assistant") return assistant(request, env);
