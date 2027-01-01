@@ -830,12 +830,12 @@ async function push(request, env, chemin) {
     const test = await env.BASE.get("push:test:" + id, "json");
     if (test) return rep(test);
     const msgs = (await env.BASE.get("push:msgs", "json")) || [];
-    const miens = msgs.filter(m => String(metadata?.p || "").includes(m.type));
+    const miens = msgs.filter(m => m.type === "a" || String(metadata?.p || "").includes(m.type));
     if (!miens.length) return rep({});
     // Plusieurs événements au même moment : une seule notification qui les résume
-    const lot = miens.filter(m => m.t === miens[0].t);
+    const lot = miens.filter(m => m.t === miens[0].t || (m.type === "a" && miens[0].t - m.t < 15 * 60000));
     if (lot.length === 1) return rep(lot[0]);
-    return rep({ id: "lot" + lot[0].t, titre: "AKRPRONOS : " + lot.length + " alertes", corps: lot.map(m => m.titre).join("\n"), url: "/" });
+    return rep({ id: "lot" + lot[0].t, titre: "AKRPRONOS : " + lot.length + " alertes", corps: lot.map(m => m.type === "a" ? m.corps : m.titre).join("\n"), url: "/" });
   }
 
   const ip = request.headers.get("cf-connecting-ip") || "?";
@@ -890,7 +890,7 @@ async function annoncer(env, avant, apres, quand) {
   const anciens = (await env.BASE.get("push:msgs", "json")) || [];
   await env.BASE.put("push:msgs", JSON.stringify([...msgs, ...anciens].slice(0, 12)), { expirationTtl: 2 * 86400 });
   // Un seul envoi par passage, même s'il y a plusieurs événements
-  await env.BASE.put("push:file", JSON.stringify([{ types: msgs.map(m => m.type).join("") }]), { expirationTtl: 86400 });
+  await mettreEnFile(env, msgs.map(m => m.type).join(""));
 }
 
 // Chaque minute : envoie par paquets de 40 (limite de l'offre gratuite)
@@ -900,7 +900,7 @@ async function envoyerPush(env) {
   const travail = file[0];
   const lot = await env.BASE.list({ prefix: "push:s:", limit: 40, cursor: travail.cursor });
   const cles = await clesPush(env);
-  await Promise.all(lot.keys.filter(k => [...travail.types].some(t => String(k.metadata?.p || "").includes(t))).map(async k => {
+  await Promise.all(lot.keys.filter(k => [...travail.types].some(t => t === "a" || String(k.metadata?.p || "").includes(t))).map(async k => {
     const statut = await reveiller(cles, k.metadata.e).catch(() => 0);
     if (statut === 404 || statut === 410) await env.BASE.delete(k.name);
   }));
@@ -992,6 +992,13 @@ function compterMois(base) {
   }
 }
 
+// Ajoute des envois en attente sans annuler ceux qui ne sont pas terminés
+async function mettreEnFile(env, types) {
+  const file = (await env.BASE.get("push:file", "json")) || [];
+  const tous = [...new Set((file.map(j => j.types || "").join("") + types).split(""))].join("");
+  await env.BASE.put("push:file", JSON.stringify([{ types: tous }]), { expirationTtl: 86400 });
+}
+
 // ---------- Tableau de bord privé du propriétaire ----------
 // Protégé par le secret ADMIN_PASSWORD (à créer dans Cloudflare). Il ne renvoie que des totaux.
 const essaisAdmin = new Map();
@@ -1019,6 +1026,17 @@ async function admin(request, env) {
     return rep({ erreur: "Mot de passe incorrect." }, 401);
   }
   essaisAdmin.delete(ip);
+  // Message du propriétaire envoyé à tous les abonnés
+  if (d.action === "annonce") {
+    const titre = String(d.titre || "").trim().slice(0, 60), corps = String(d.corps || "").trim().slice(0, 200);
+    if (!corps) return rep({ erreur: "Écrivez votre message." }, 400);
+    const t = Date.now(), anciens = (await env.BASE.get("push:msgs", "json")) || [];
+    const dernier = anciens.find(m => m.type === "a");
+    if (dernier && t - dernier.t < 5 * 60000) return rep({ erreur: "Attendez 5 minutes entre deux messages." }, 429);
+    await env.BASE.put("push:msgs", JSON.stringify([{ id: "a" + t, type: "a", titre: titre || "AKRPRONOS", corps, url: "/", t }, ...anciens].slice(0, 12)), { expirationTtl: 2 * 86400 });
+    await mettreEnFile(env, "a");
+    return rep({ ok: true, abonnes: await combien(env, "push:s:") });
+  }
   const base = (await env.BASE.get("carnet", "json")) || {};
   const visites = (await env.BASE.get("visites", "json")) || { n: 0 };
   const attente = Object.values(base.carnet || {}).filter(p => !p.score && new Date(p.debut) > Date.now()).length;
