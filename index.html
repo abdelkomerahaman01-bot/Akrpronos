@@ -2135,4 +2135,82 @@ new MutationObserver(()=>{if(!prevu)prevu=setTimeout(()=>{prevu=0;partager()},30
 partager();
 })();
 </script>
+<!-- Bilan du mois -->
+<style>
+#bilan-mois{margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:14px}
+#bilan-mois table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#bilan-mois th,#bilan-mois td{padding:8px 3px;border-bottom:1px solid var(--line);text-align:right;font-size:.85rem}
+#bilan-mois th:first-child,#bilan-mois td:first-child{text-align:left}
+#bilan-mois small{color:var(--muted);white-space:nowrap}
+</style>
+<script>
+(()=>{
+const section=document.getElementById("resultats");if(!section)return;
+const anglais=(window.LOC||"").startsWith("en"),L=(fr,en)=>anglais?en:fr;
+const bloc=document.createElement("div");bloc.id="bilan-mois";
+async function afficher(){
+ try{
+  const r=await fetch("/api/historique");if(!r.ok)return;
+  const d=await r.json(),mois=Object.entries(d.mois||{}).sort().reverse().slice(0,12);
+  const nom=m=>new Date(m+"-15T12:00:00Z").toLocaleDateString(window.LOC,{month:"long",year:"numeric",timeZone:"UTC"});
+  const lignes=mois.map(([m,v])=>{
+   const g=v.foot[0]+v.basket[0],p=v.foot[1]+v.basket[1];
+   return `<tr><td>${nom(m)}<br><small>⚽ ${v.foot[0]}/${v.foot[0]+v.foot[1]} · 🏀 ${v.basket[0]}/${v.basket[0]+v.basket[1]}</small></td><td class="ok">${g}</td><td class="ko">${p}</td><td><b>${Math.round(100*g/(g+p))} %</b></td></tr>`;
+  }).join("");
+  const debut=d.suivi?new Date(d.suivi+"T12:00:00Z").toLocaleDateString(window.LOC,{timeZone:"UTC"}):"";
+  bloc.innerHTML=`<h3>📅 ${L("Bilan du mois","Monthly record")}</h3>`+(lignes
+   ?`<table><thead><tr><th>${L("Mois","Month")}</th><th>${L("Gagnés","Won")}</th><th>${L("Perdus","Lost")}</th><th>${L("Réussite","Rate")}</th></tr></thead><tbody>${lignes}</tbody></table><p class="mini">${L("Compté depuis le ","Counted since ")}${debut}. ${L("Les résultats passés ne garantissent pas les prochains.","Past results do not guarantee future ones.")}</p>`
+   :`<p class="mini">${L("Le bilan apparaîtra dès les premiers résultats.","The record will appear with the first results.")}</p>`);
+  // Placé à la fin de la page Résultats
+  if(bloc.parentNode!==section||section.lastElementChild!==bloc)section.appendChild(bloc);
+ }catch(e){}
+}
+addEventListener("hashchange",()=>{if(location.hash==="#resultats")afficher()});
+afficher();setTimeout(afficher,5000);
+})();
+</script>
+<!-- Tableau de bord privé : adresse du site suivie de #admin -->
+<div id="admin" role="dialog" aria-modal="true" aria-label="Tableau de bord" hidden><div class="admin-boite">
+<div class="admin-tete"><b>📊 Tableau de bord</b><button type="button" id="admin-fermer" aria-label="Fermer">✕</button></div>
+<form id="admin-form"><label for="admin-mdp">Mot de passe propriétaire</label><input type="password" id="admin-mdp" autocomplete="current-password" required><button type="submit">Ouvrir</button></form>
+<p id="admin-info" role="status"></p>
+<div id="admin-vue" translate="no"></div>
+</div></div>
+<style>
+#admin{position:fixed;inset:0;z-index:70;background:var(--bg);overflow-y:auto;padding:16px}
+#admin[hidden]{display:none}
+.admin-boite{max-width:520px;margin:auto;color:var(--fg)}
+.admin-tete{display:flex;justify-content:space-between;align-items:center;font-size:1.15rem}.admin-tete button{background:none;border:0;color:var(--fg);font-size:1.4rem;padding:6px 10px}
+#admin-form{display:grid;gap:8px;margin-top:14px}#admin-form[hidden]{display:none}
+#admin-mdp{padding:12px;font-size:1rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+#admin-form button,#admin-actualiser{padding:13px;border:0;border-radius:10px;font-weight:800;background:var(--teal);color:var(--ink);width:100%}
+.admin-grille{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.admin-grille div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.admin-grille b{display:block;font-size:1.6rem;color:var(--teal)}.admin-grille span{font-size:.8rem;color:var(--muted)}
+#admin-vue p{margin:6px 0;font-size:.9rem}
+</style>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let mdp="";
+const voir=()=>{$("admin").hidden=location.hash!=="#admin"};
+addEventListener("hashchange",voir);voir();
+$("admin-fermer").onclick=()=>{mdp="";$("admin-vue").textContent="";$("admin-form").hidden=false;$("admin-info").textContent="";location.hash="#top"};
+const quand=d=>d?new Date(d).toLocaleString("fr-FR",{timeZone:"Africa/Douala",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—";
+async function charger(){
+ $("admin-info").textContent="Chargement…";
+ try{
+  const r=await fetch("/api/admin",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({mdp})});
+  const d=await r.json();
+  if(!r.ok){$("admin-info").textContent=d.erreur||"Erreur";return}
+  $("admin-info").textContent="";$("admin-form").hidden=true;$("admin-mdp").value="";
+  const n=v=>Number(v)||0,carte=(v,t)=>`<div><b>${n(v).toLocaleString("fr-FR")}</b><span>${t}</span></div>`;
+  const mois=Object.entries(d.mois).sort().reverse().slice(0,6).map(([m,v])=>{const g=n(v.foot[0])+n(v.basket[0]),p=n(v.foot[1])+n(v.basket[1]);return `<p>${new Date(m+"-15").toLocaleDateString("fr-FR",{month:"long",year:"numeric"})} : ✅ ${g} · ❌ ${p} · ${g+p?Math.round(100*g/(g+p)):0} %</p>`}).join("")||"<p>Pas encore de résultats.</p>";
+  $("admin-vue").innerHTML=`<div class="admin-grille">${carte(d.visiteurs,"Visiteurs")}${carte(d.comptes,"Comptes créés")}${carte(d.abonnes,"Abonnés aux notifications")}${carte(d.attente,"Pronostics à venir")}</div><h3>Bilan par mois</h3>${mois}<h3>Dernières mises à jour automatiques</h3><p>Football : ${quand(d.maj.foot)}</p><p>Scores : ${quand(d.maj.scores)}</p><p>Autres championnats : ${quand(d.maj.autres)}</p><p>Basket : ${quand(d.maj.basket)}</p><p></p><button type="button" id="admin-actualiser">🔄 Actualiser</button>`;
+  $("admin-actualiser").onclick=charger;
+ }catch(e){$("admin-info").textContent="Pas de connexion. Réessayez."}
+}
+$("admin-form").onsubmit=e=>{e.preventDefault();mdp=$("admin-mdp").value;charger()};
+})();
+</script>
 </body></html>

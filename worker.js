@@ -977,6 +977,54 @@ async function visite(request, env) {
   return rep(v);
 }
 
+// ---------- Bilan du mois : chaque pronostic terminé est compté une seule fois, puis gardé ----------
+function compterMois(base) {
+  base.mois ??= {};
+  for (const x of Object.values(base.carnet)) {
+    if (!x.score || x.compte) continue;
+    const [h, a] = x.score;
+    const ok = ({ "1": h > a, "N": h === a, "2": a > h, "+1.5": h + a > 1, "+2.5": h + a > 2 })[x.pari];
+    if (ok === undefined) continue;
+    const jour = jourDe(x.debut), m = (base.mois[jour.slice(0, 7)] ??= { foot: [0, 0], basket: [0, 0] });
+    m[x.sport === "b" ? "basket" : "foot"][ok ? 0 : 1] += 1;
+    if (!base.suivi || jour < base.suivi) base.suivi = jour;
+    x.compte = 1;
+  }
+}
+
+// ---------- Tableau de bord privé du propriétaire ----------
+// Protégé par le secret ADMIN_PASSWORD (à créer dans Cloudflare). Il ne renvoie que des totaux.
+const essaisAdmin = new Map();
+async function combien(env, prefix) {
+  let n = 0, cursor;
+  for (let i = 0; i < 5; i++) {
+    const r = await env.BASE.list({ prefix, cursor });
+    n += r.keys.length;
+    if (r.list_complete) break;
+    cursor = r.cursor;
+  }
+  return n;
+}
+async function admin(request, env) {
+  if (request.method !== "POST") return rep({ erreur: "méthode" }, 405);
+  const secret = String(env.ADMIN_PASSWORD || "");
+  if (secret.length < 8) return rep({ erreur: "Créez d’abord le secret ADMIN_PASSWORD (8 caractères minimum) dans Cloudflare." }, 503);
+  const ip = request.headers.get("cf-connecting-ip") || "?";
+  const x = essaisAdmin.get(ip);
+  if (x && Date.now() < x.fin && x.n >= 5) return rep({ erreur: "Trop d’essais. Réessayez dans une heure." }, 429);
+  const d = await request.json().catch(() => null);
+  if (await sha(String(d?.mdp || "")) !== await sha(secret)) {
+    if (essaisAdmin.size > 5000) essaisAdmin.clear();
+    essaisAdmin.set(ip, x && Date.now() < x.fin ? { n: x.n + 1, fin: x.fin } : { n: 1, fin: Date.now() + 3600000 });
+    return rep({ erreur: "Mot de passe incorrect." }, 401);
+  }
+  essaisAdmin.delete(ip);
+  const base = (await env.BASE.get("carnet", "json")) || {};
+  const visites = (await env.BASE.get("visites", "json")) || { n: 0 };
+  const attente = Object.values(base.carnet || {}).filter(p => !p.score && new Date(p.debut) > Date.now()).length;
+  return rep({ visiteurs: visites.n, depuis: visites.depuis || null, comptes: await combien(env, "u:"), abonnes: await combien(env, "push:s:"), attente, mois: base.mois || {}, maj: base.maj || {} });
+}
+
 // 4 tâches à tour de rôle (une toutes les 10 minutes) pour respecter les quotas
 async function mettreAJour(env, quand) {
   globalThis.process ??= { env: {} };
@@ -1034,6 +1082,7 @@ async function mettreAJour(env, quand) {
     }
   }
 
+  compterMois(base);
   const limite = Date.now() - 8 * 86400000;
   for (const k in carnet) if (new Date(carnet[k].debut) < limite) delete carnet[k];
   base.maj[["foot", "scores", "autres", "basket"][tache]] = new Date(quand).toISOString();
@@ -1311,6 +1360,7 @@ export default {
     if (chemin === "/api/direct") return direct(env);
     if (chemin === "/api/direct-detail") return directDetail(url, env);
     if (chemin === "/api/compte") return compte(request, env);
+    if (chemin === "/api/admin") return admin(request, env);
     if (chemin === "/api/visite") return visite(request, env);
     if (chemin === "/api/assistant") return assistant(request, env);
     if (chemin.startsWith("/api/push/")) return push(request, env, chemin);
