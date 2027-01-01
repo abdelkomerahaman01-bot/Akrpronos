@@ -908,6 +908,57 @@ async function envoyerPush(env) {
   await env.BASE.put("push:file", JSON.stringify(file), { expirationTtl: 86400 });
 }
 
+// ---------- Assistant AKR Bot (intelligence artificielle Cloudflare, quota gratuit quotidien) ----------
+const MODELES_BOT = ["@cf/qwen/qwen3-30b-a3b-fp8", "@cf/meta/llama-3.1-8b-instruct-fp8-fast"];
+const questionsBot = new Map();
+
+async function contexteBot(env) {
+  const carnet = JSON.parse((await env.BASE?.get("carnet", { cacheTtl: 60 })) || '{"carnet":{}}').carnet || {};
+  const quand = d => new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Douala", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
+  const nom = p => ({ "1": "victoire de la 1re équipe", "N": "match nul", "2": "victoire de la 2e équipe", "+1.5": "plus de 1,5 but", "+2.5": "plus de 2,5 buts" })[p] || p;
+  const gagne = x => { const [h, a] = x.score; return ({ "1": h > a, "N": h === a, "2": a > h, "+1.5": h + a > 1, "+2.5": h + a > 2 })[x.pari]; };
+  const tous = Object.values(carnet).filter(x => x.pari);
+  const ligne = x => quand(x.debut) + " | " + (x.sport === "b" ? "basket" : "foot") + " | " + x.ligue + " | " + x.dom + " - " + x.ext + " | prono : " + nom(x.pari);
+  const avenir = tous.filter(x => !x.score && new Date(x.debut) > Date.now()).sort((a, b) => new Date(a.debut) - new Date(b.debut)).slice(0, 25);
+  const finis = tous.filter(x => x.score && gagne(x) !== undefined).sort((a, b) => new Date(b.debut) - new Date(a.debut));
+  const gagnes = finis.filter(gagne).length;
+  return "PRONOSTICS À VENIR (heure du Cameroun) :\n" + (avenir.map(ligne).join("\n") || "aucun pour le moment")
+    + "\n\nBILAN DES 8 DERNIERS JOURS : " + gagnes + " gagnés sur " + finis.length
+    + "\nDERNIERS RÉSULTATS :\n" + finis.slice(0, 10).map(x => ligne(x) + " | score " + x.score[0] + "-" + x.score[1] + " | " + (gagne(x) ? "gagné" : "perdu")).join("\n");
+}
+
+async function assistant(request, env) {
+  if (request.method !== "POST") return rep({ erreur: "méthode" }, 405);
+  if (!env.AI) return rep({ erreur: "L’assistant n’est pas encore activé." }, 503);
+  const ip = request.headers.get("cf-connecting-ip") || "?";
+  const x = questionsBot.get(ip);
+  if (x && Date.now() < x.fin && x.n >= 15) return rep({ erreur: "Vous avez posé beaucoup de questions. Réessayez dans une heure." }, 429);
+  if (questionsBot.size > 5000) questionsBot.clear();
+  questionsBot.set(ip, x && Date.now() < x.fin ? { n: x.n + 1, fin: x.fin } : { n: 1, fin: Date.now() + 3600000 });
+
+  const d = await request.json().catch(() => null);
+  const historique = (Array.isArray(d?.messages) ? d.messages : []).slice(-5)
+    .map(m => ({ role: m?.role === "assistant" ? "assistant" : "user", content: String(m?.content || "").slice(0, 500) }))
+    .filter(m => m.content);
+  if (historique.at(-1)?.role !== "user") return rep({ erreur: "Écrivez une question." }, 400);
+
+  const consigne = "Tu es AKR Bot, l’assistant du site de pronostics AKRPRONOS (créé par Abdel AKR). "
+    + "Réponds dans la langue de la question, en 6 lignes maximum, simplement, sans tableau ni markdown. "
+    + "Pour les matchs, pronostics et résultats, utilise UNIQUEMENT les données ci-dessous ; n’invente jamais un match, un score ou un pourcentage. Si l’information n’y est pas, dis-le. "
+    + "Tu peux expliquer les types de paris. Un pronostic n’est jamais garanti : dis-le quand on te demande quoi jouer. Ne conseille jamais de montant à miser ni de se refaire après une perte. "
+    + "Les paris sont interdits aux moins de 18 ans : si la personne est mineure, refuse de l’aider à parier. Si elle semble en difficulté avec le jeu, conseille d’arrêter et d’en parler à un proche. /no_think\n\n"
+    + await contexteBot(env);
+
+  for (const modele of MODELES_BOT) {
+    try {
+      const r = await env.AI.run(modele, { messages: [{ role: "system", content: consigne }, ...historique], max_tokens: 500, temperature: 0.3 });
+      const texte = String(r?.response ?? r?.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/\*\*/g, "").trim();
+      if (texte) return rep({ reponse: texte.slice(0, 1500) });
+    } catch (e) { /* on essaie le modèle suivant */ }
+  }
+  return rep({ erreur: "AKR Bot se repose (limite gratuite du jour atteinte ou service indisponible). Réessayez plus tard." }, 503);
+}
+
 // 4 tâches à tour de rôle (une toutes les 10 minutes) pour respecter les quotas
 async function mettreAJour(env, quand) {
   globalThis.process ??= { env: {} };
@@ -1242,6 +1293,7 @@ export default {
     if (chemin === "/api/direct") return direct(env);
     if (chemin === "/api/direct-detail") return directDetail(url, env);
     if (chemin === "/api/compte") return compte(request, env);
+    if (chemin === "/api/assistant") return assistant(request, env);
     if (chemin.startsWith("/api/push/")) return push(request, env, chemin);
     if (chemin === "/api/scores") return scores(url, env);
     if (chemin === "/api/historique") {

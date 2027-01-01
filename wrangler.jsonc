@@ -7,5 +7,6 @@
   },
   "assets": { "directory": "./public", "binding": "ASSETS" },
   "kv_namespaces": [{ "binding": "BASE", "id": "687da6cf137f4acb9a26576c60f213fa" }],
+  "ai": { "binding": "AI" },
   "triggers": { "crons": ["*/10 * * * *", "* * * * *"] }
 }
